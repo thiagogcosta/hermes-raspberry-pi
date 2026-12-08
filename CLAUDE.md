@@ -83,7 +83,10 @@ Sub-scripts (local mode), in order:
    starts service (browser port templated from `.env`)
 4. `scripts/04_hermes_start.sh` — pulls Docker image, starts Hermes, and
    enables + starts `hermes.service` (boot auto-start, graceful stop on shutdown)
-5. `scripts/05_security_check.sh` — read-only security review of the Pi; prints
+5. `scripts/cron_jobs.sh` — registers each enabled folder in `cron/jobs/` as a Hermes scheduled task via
+   `docker compose exec hermes hermes cron create …` (agent mode: `prompt.md`; script mode: `--no-agent --script`);
+   disabled jobs are unregistered; never fails the install
+6. `scripts/05_security_check.sh` — read-only security review of the Pi; prints
    findings and suggested fixes, changes nothing
 
 `00_configure.sh` has two interactive steps: Telegram channel and LLM provider.
@@ -140,5 +143,7 @@ These files are part of the implementation:
 - `scripts/02_hermes_init.sh` — Creates ~/.hermes and applies config template
 - `scripts/03_browser_setup.sh` — Uses uv to install Python deps, Playwright chromium, starts service
 - `scripts/04_hermes_start.sh` — Pulls and starts Hermes Docker container; installs systemd auto-start
+- `cron/jobs/<name>/` — scheduled agents: `job.env` (bash syntax: ENABLED, NAME, SCHEDULE, TIMEZONE, DELIVER, MODE, SCRIPT) and `prompt.md`; see `cron/README.md`. Keep `.env`-style values quoted: they are `source`d
+- `scripts/cron_jobs.sh` — Registers `cron/jobs/*` with `hermes cron` (scripts are copied to `~/.hermes/scripts`, the only place Hermes runs them from)
 - `scripts/05_security_check.sh` — Read-only post-install security review; suggests fixes, makes no changes
 - `scripts/hermes-stop.sh` — Stops the Hermes container gracefully

@@ -70,6 +70,7 @@ run_local() {
     "scripts/02_hermes_init.sh"
     "scripts/03_browser_setup.sh"
     "scripts/04_hermes_start.sh"
+    "scripts/cron_jobs.sh"
     "scripts/05_security_check.sh"
   )
   for script in "${scripts[@]}"; do

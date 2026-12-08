@@ -27,6 +27,7 @@ internet, no inbound ports. Hermes auto-starts on boot and survives power-offs.
 - [Repository structure](#repository-structure)
 - [Accessing the Raspberry Pi via SSH](#accessing-the-raspberry-pi-via-ssh)
 - [Step-by-step setup](#step-by-step-setup)
+- [Scheduled agents (cron)](#scheduled-agents-cron)
 - [Security review](#security-review)
 - [Memory and shutdown](#memory-and-shutdown)
 - [Updating Hermes](#updating-hermes)
@@ -71,15 +72,19 @@ hermes-raspberry-pi/
 │   ├── config.yaml.template     ← copied to ~/.hermes/config.yaml
 │   ├── skill-browser.md         ← copied to ~/.hermes/skills/
 │   └── hermes.service           ← systemd unit (optional, for auto start/stop)
-└── browser/
-    ├── browser_server.py        ← FastAPI + Playwright search/fetch server
-    ├── requirements.txt
-    └── browser.service          ← systemd unit file template
+├── browser/
+│   ├── browser_server.py        ← FastAPI + Playwright search/fetch server
+│   ├── requirements.txt
+│   └── browser.service          ← systemd unit file template
+└── cron/
+    ├── README.md                ← how scheduled agents work
+    └── jobs/<job-name>/         ← one folder per scheduled agent (job.env + prompt.md)
 scripts/
 ├── 01_system_deps.sh            ← System packages install
 ├── 02_hermes_init.sh            ← Hermes home init
 ├── 03_browser_setup.sh          ← Browser service setup
 ├── 04_hermes_start.sh           ← Docker start + systemd auto-start
+├── cron_jobs.sh                 ← Registers cron/jobs/* as Hermes scheduled tasks
 ├── 05_security_check.sh         ← Read-only security review (suggestions only)
 └── hermes-stop.sh               ← Graceful shutdown
 ```
@@ -195,6 +200,8 @@ Under the hood the local install runs:
 - `scripts/03_browser_setup.sh` — Playwright + Chromium, starts the browser service
 - `scripts/04_hermes_start.sh` — pulls the image, starts Hermes, enables the
   systemd service for boot/shutdown
+- `scripts/cron_jobs.sh` — registers the agents in `cron/jobs/` as Hermes scheduled tasks
+  (nothing runs until you enable one)
 - `scripts/05_security_check.sh` — read-only security review of the Pi; prints findings
   and suggested fixes, changes nothing
 
@@ -216,6 +223,32 @@ You can also just re-run `./install.sh` to add the values to `.env`.
 Have each allowed user send `/start` to the bot. They should receive a greeting.
 Ask the agent to "search for today's news about Raspberry Pi" to verify the browser
 tool is working.
+
+---
+
+## Scheduled agents (cron)
+
+Hermes has a built-in scheduler (`hermes cron`) that runs an agent on a timer and sends the
+result to Telegram. Each agent is a folder in [`cron/jobs/`](cron/README.md):
+
+```
+cron/jobs/my-agent/
+├── job.env      ← name, schedule, delivery target, ENABLED flag
+└── prompt.md    ← what the agent should do (self-contained: a cron run has no chat memory)
+```
+
+An example (`example-daily-brief`, disabled) is included. To add your own:
+
+```bash
+cp -r cron/jobs/example-daily-brief cron/jobs/my-agent
+$EDITOR cron/jobs/my-agent/job.env cron/jobs/my-agent/prompt.md    # set ENABLED=1
+./scripts/cron_jobs.sh                                             # also runs during ./install.sh
+docker exec -it hermes hermes cron run "<NAME from job.env>"       # fire it once to test
+```
+
+Schedules use the Pi's timezone unless the job sets `TIMEZONE`. A job can also run a plain
+script with no LLM (`MODE="script"`), which is cheaper and more reliable for simple alerts.
+The jobs fire only while the Hermes container is running, which it is after every boot.
 
 ---
 
