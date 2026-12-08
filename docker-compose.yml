@@ -1,0 +1,39 @@
+services:
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes
+    restart: unless-stopped
+    command: gateway run
+    network_mode: host # lets it reach localhost:5555 (browser server)
+    volumes:
+      - ~/.hermes:/opt/data
+    env_file:
+      - .env
+    environment:
+      # Remap the internal hermes user to the host UID/GID at boot so files
+      # written to /opt/data land owned by your host user. HOST_UID/HOST_GID
+      # are written to .env by scripts/00_preflight.sh during install.
+      - HERMES_UID=${HOST_UID:-1000}
+      - HERMES_GID=${HOST_GID:-1000}
+      - HERMES_DASHBOARD=${HERMES_DASHBOARD:-1}
+      # Bind dashboard to loopback — no auth provider needed, reach it via SSH tunnel or Tailscale.
+      - HERMES_DASHBOARD_HOST=127.0.0.1
+      # Telegram
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_ALLOWED_USERS=${TELEGRAM_ALLOWED_USERS}
+      # LLM providers (only the ones set in .env are forwarded)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+    deploy:
+      resources:
+        limits:
+          memory: ${HERMES_MEM_LIMIT:-3G} # set per-board by scripts/00_preflight.sh
+          cpus: "2.0"
+    # No Docker-level healthcheck: port 8642 only serves /health when the
+    # OpenAI-compatible API server is explicitly enabled (API_SERVER_ENABLED=1),
+    # which this Telegram-only deployment does not do, so nothing ever listens
+    # there. Readiness is checked once at install time via `hermes doctor`
+    # (see scripts/04_hermes_start.sh); ongoing health is visible via
+    # `docker exec -it hermes hermes doctor` or `docker compose logs hermes`.
+    # ARM64 compatibility: nousresearch/hermes-agent:latest supports multi-arch including ARM64/v8
+    stop_grace_period: 30s
