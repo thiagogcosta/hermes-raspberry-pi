@@ -39,7 +39,6 @@ quedas de energia.
 - [Integração com o Notion](#integração-com-o-notion)
 - [Agentes agendados (cron)](#agentes-agendados-cron)
 - [Backup no GitHub](#backup-no-github)
-- [Custos estimados](#custos-estimados)
 - [Revisão de segurança](#revisão-de-segurança)
 - [Memória e desligamento](#memória-e-desligamento)
 - [Atualizando o Hermes](#atualizando-o-hermes)
@@ -111,7 +110,10 @@ scripts/
 ├── backup_setup.sh              ← Backup no GitHub: chave de deploy, clone, restauração e timer (opcional)
 ├── backup_sync.sh               ← push/pull/status de memórias, skills e agentes com o repositório
 ├── 05_security_check.sh         ← Revisão de segurança somente leitura (apenas sugestões)
-└── hermes-stop.sh               ← Desligamento gracioso
+├── hermes-stop.sh               ← Desligamento gracioso (faz também um backup final, se ativado)
+└── lib/
+    ├── common.sh                ← funções de log e perguntas usadas por todos os scripts
+    └── backup_guard.sh          ← guardrail: bloqueia push em repositório público
 ```
 
 ---
@@ -218,8 +220,9 @@ Where is Hermes being installed?
 Em seguida, pergunta tudo o que precisa e escreve o `.env` para você: o token do bot do
 Telegram e os IDs de usuários permitidos, o token do Notion (opcional), depois o provedor
 de LLM (Anthropic, OpenRouter ou ambos) e, para o OpenRouter, o id do modelo (veja
-[Escolhendo o modelo de LLM](#escolhendo-o-modelo-de-llm)).
-O canal do Telegram, o Notion e o provedor de LLM são todos **opcionais**: pule e
+[Escolhendo o modelo de LLM](#escolhendo-o-modelo-de-llm)) e, por fim, o repositório privado
+de [backup no GitHub](#backup-no-github) (opcional).
+O canal do Telegram, o Notion, o provedor de LLM e o backup no GitHub são todos **opcionais**: pule e
 configure depois de dentro do contêiner (veja abaixo).
 
 O **modo remoto** coleta a mesma configuração no seu notebook, depois copia o
@@ -314,7 +317,7 @@ enviar o resultado ao Telegram.
    token (`ntn_…` ou `secret_…`).
 2. No Notion, abra cada página ou banco de dados que o Hermes deve usar → **⋯ → Conexões**
    → adicione sua integração. A integração só enxerga o que for compartilhado com ela.
-3. Informe o token ao instalador (ele pergunta na etapa 2/3) ou coloque-o no `.env` e aplique:
+3. Informe o token ao instalador (ele pergunta na etapa 2/4) ou coloque-o no `.env` e aplique:
 
 ```bash
 echo 'NOTION_TOKEN=ntn_xxx' >> .env      # ou edite a linha NOTION_TOKEN= vazia existente
@@ -416,45 +419,6 @@ systemctl list-timers hermes-backup.timer
 
 Para restaurar em um Pi novo, informe o mesmo repositório no instalador e adicione a nova
 chave de deploy: se não houver memórias locais, o backup é baixado antes de o Hermes iniciar.
-
----
-
-## Custos estimados
-
-Valores aproximados em dólares, de memória; **confira os preços
-atuais** em [openrouter.ai/models](https://openrouter.ai/models) antes de contar com eles. O Raspberry
-Pi, o Docker, o Chromium e o Telegram não têm custo de licença (só a energia do Pi).
-
-### Backup no GitHub (opcional) — US$ 0
-
-Repositórios privados são gratuitos no GitHub (confira os limites atuais do plano). O backup
-tem poucos MB de texto e só gera commit quando algo muda, então não há custo extra. A chave de
-deploy e o `rsync`/`git` também não custam nada.
-
-### Modelos do OpenRouter
-
-O custo é por token, em cada mensagem enviada ao modelo (o modelo roda nos servidores do
-OpenRouter, não no Pi):
-
-| Modelo (`OPENROUTER_MODEL`)         | Entrada / saída por milhão de tokens | Observação                                                  |
-|-------------------------------------|--------------------------------------|-------------------------------------------------------------|
-| `liquid/lfm-3-1.7b:free` (padrão)   | US$ 0 / US$ 0                        | Limite de requisições; prompts podem ser retidos e usados em treino |
-| `liquid/lfm-3-1.7b` (pago)          | ~US$ 0,08 / ~US$ 0,20                | Sem a retenção da variante gratuita                         |
-| Outros modelos                      | variam muito                         | Veja a coluna de preços em [openrouter.ai/models](https://openrouter.ai/models) |
-
-Estimativa para o `liquid/lfm-3-1.7b` pago, com 100 mensagens por dia (3.000 por mês):
-
-- **Conversa simples** (~3 mil tokens de entrada e ~500 de saída por mensagem): cerca de
-  US$ 0,0003 por mensagem, ou **~US$ 1 por mês**.
-- **Uso intenso de ferramentas e navegador** (~20 mil tokens de entrada por mensagem, porque
-  o agente reenvia o histórico e o conteúdo das páginas): cerca de US$ 0,0017 por mensagem,
-  ou **~US$ 5 por mês**.
-
-Os agentes agendados (`cron/jobs`) também gastam tokens a cada execução: um job diário de
-~10 mil tokens custa centavos por mês. Modelos maiores (por exemplo, os da Anthropic, via
-`ANTHROPIC_API_KEY`) podem custar dezenas de vezes mais por token; consulte a tabela de preços
-do provedor. O OpenRouter também cobra uma taxa sobre a compra de créditos (por volta de 5%).
-Acompanhe o gasto real no painel do OpenRouter e defina um limite de crédito na sua conta.
 
 ---
 

@@ -88,8 +88,7 @@ Approximate figures (USD, from memory — tell the user to verify current pricin
   prompts for training; the paid `liquid/lfm-3-1.7b` is ~$0.08 in / ~$0.20 out per million tokens
   (≈ $1/month for 100 simple messages/day, ≈ $5/month with heavy browser/tool use). Other models
   vary widely; OpenRouter adds a fee (~5%) on credit purchases. Scheduled agents spend tokens per run.
-- If these numbers or the model/interval defaults change, update this section and the
-  "Custos estimados" section of `README.md` together.
+- The README intentionally has no cost section; keep these figures only here.
 
 ## Installation Flow
 
@@ -97,7 +96,7 @@ Approximate figures (USD, from memory — tell the user to verify current pricin
 
 - **local** — installs on the current machine (the Pi). Runs `00_configure.sh`
   (prompts, writes `.env`), `00_preflight.sh` (requires Raspberry Pi OS 64-bit: aarch64 + apt, sets
-  `HERMES_MEM_LIMIT`), then the six sub-scripts below.
+  `HERMES_MEM_LIMIT`), then the seven sub-scripts below.
 - **remote** — collects config on the controlling machine, then copies the repo and
   `.env` to the Pi over SSH and runs `install.sh --local --noninteractive` there.
 
@@ -110,19 +109,21 @@ Sub-scripts (local mode), in order:
 1. `scripts/01_system_deps.sh` — Docker, Python, uv, Chromium, Xvfb, git
 2. `scripts/02_hermes_init.sh` — creates `~/.hermes`, writes `config.yaml` (telegram
    block only when a token is set)
-3. `scripts/03_browser_setup.sh` — installs Python deps with uv, Playwright browsers,
+3. `scripts/backup_setup.sh` — optional (only when `BACKUP_REPO` is set): deploy key, public-repo
+   guardrail, clone/restore, 06:00 timer, first backup; never fails the install (see "GitHub backup" below)
+4. `scripts/03_browser_setup.sh` — installs Python deps with uv, Playwright browsers,
    starts service (browser port templated from `.env`)
-4. `scripts/04_hermes_start.sh` — pulls Docker image, starts Hermes, and
+5. `scripts/04_hermes_start.sh` — pulls Docker image, starts Hermes, and
    enables + starts `hermes.service` (boot auto-start, graceful stop on shutdown)
-5. `scripts/cron_jobs.sh` — registers each enabled folder in `cron/jobs/` as a Hermes scheduled task via
+6. `scripts/cron_jobs.sh` — registers each enabled folder in `cron/jobs/` as a Hermes scheduled task via
    `docker compose exec hermes hermes cron create …` (agent mode: `prompt.md`; script mode: `--no-agent --script`);
    disabled jobs are unregistered; never fails the install
-6. `scripts/05_security_check.sh` — read-only security review of the Pi; prints
+7. `scripts/05_security_check.sh` — read-only security review of the Pi; prints
    findings and suggested fixes, changes nothing
 
-`00_configure.sh` has three interactive steps: Telegram channel, Notion (optional), LLM provider.
+`00_configure.sh` has four interactive steps: Telegram channel, Notion (optional), LLM provider, GitHub backup (optional).
 
-All scripts source `scripts/lib/common.sh` for logging and prompt helpers.
+All scripts source `scripts/lib/common.sh` for logging and prompt helpers; the backup scripts also source `scripts/lib/backup_guard.sh` (public-repo guardrail).
 
 ## Environment Variables (.env)
 
