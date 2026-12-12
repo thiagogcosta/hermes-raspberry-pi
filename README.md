@@ -16,6 +16,7 @@ vão para o provedor de LLM que você escolher.**
 - Memória e skills armazenadas localmente no Pi
 - Navegador Chromium local para pesquisa na web (sem APIs de terceiros)
 - LLM via OpenRouter (padrão: Liquid AI LFM3-1.7B, plano gratuito) ou Anthropic
+- Backup opcional de memórias, skills e agentes em um repositório privado do GitHub, todo dia às 06h00, na instalação e no desligamento (desligado por padrão; push em repositório público é bloqueado)
 - Agentes agendados: coloque uma pasta em `cron/jobs/` e o Hermes a executa em um
   horário definido e envia o resultado para o Telegram
 
@@ -37,6 +38,8 @@ quedas de energia.
 - [Passo a passo da instalação](#passo-a-passo-da-instalação)
 - [Integração com o Notion](#integração-com-o-notion)
 - [Agentes agendados (cron)](#agentes-agendados-cron)
+- [Backup no GitHub](#backup-no-github)
+- [Custos estimados](#custos-estimados)
 - [Revisão de segurança](#revisão-de-segurança)
 - [Memória e desligamento](#memória-e-desligamento)
 - [Atualizando o Hermes](#atualizando-o-hermes)
@@ -89,6 +92,8 @@ hermes-raspberry-pi/
 │   ├── notion-mcp.yaml.template ← bloco MCP do Notion, adicionado só quando NOTION_TOKEN está definido
 │   ├── skill-notion.md          ← copiado para ~/.hermes/skills/ quando o Notion está configurado
 │   ├── skill-browser.md         ← copiado para ~/.hermes/skills/
+│   ├── hermes-backup.service    ← unidade systemd do backup no GitHub (opcional)
+│   ├── hermes-backup.timer      ← timer systemd do backup no GitHub (opcional)
 │   └── hermes.service           ← unidade systemd (opcional, para iniciar/parar automaticamente)
 ├── browser/
 │   ├── browser_server.py        ← servidor FastAPI + Playwright de busca/fetch
@@ -103,6 +108,8 @@ scripts/
 ├── 03_browser_setup.sh          ← Configura o serviço de navegador
 ├── 04_hermes_start.sh           ← Inicia o Docker + auto-início via systemd
 ├── cron_jobs.sh                 ← Registra cron/jobs/* como tarefas agendadas do Hermes
+├── backup_setup.sh              ← Backup no GitHub: chave de deploy, clone, restauração e timer (opcional)
+├── backup_sync.sh               ← push/pull/status de memórias, skills e agentes com o repositório
 ├── 05_security_check.sh         ← Revisão de segurança somente leitura (apenas sugestões)
 └── hermes-stop.sh               ← Desligamento gracioso
 ```
@@ -226,6 +233,7 @@ Por baixo dos panos, a instalação local executa:
 - `scripts/00_configure.sh`   — perguntas interativas, escreve o `.env`
 - `scripts/01_system_deps.sh` — Docker, Python, uv, Chromium, Xvfb, git
 - `scripts/02_hermes_init.sh` — cria `~/.hermes`, escreve o `config.yaml`
+- `scripts/backup_setup.sh` — só se `BACKUP_REPO` estiver definido: cria a chave de deploy, clona o repositório de backup, restaura e ativa o timer
 - `scripts/03_browser_setup.sh` — Playwright + Chromium, inicia o serviço de navegador
 - `scripts/04_hermes_start.sh` — baixa a imagem, inicia o Hermes, habilita o serviço
   systemd para boot/desligamento
@@ -353,6 +361,103 @@ que acontece após cada boot.
 
 ---
 
+## Backup no GitHub
+
+Opcional e **desligado por padrão** (o projeto mantém a memória só no Pi). Quando ativado,
+o Hermes faz commit e push periódicos para um repositório **privado** da sua conta:
+
+| Local no Pi          | Pasta no repositório |
+|----------------------|----------------------|
+| `~/.hermes/memories` | `memories/`          |
+| `~/.hermes/skills`   | `skills/`            |
+| `cron/jobs`          | `agents/`            |
+
+O banco de sessões (`state.db`) não é copiado. O histórico do Git guarda todas as versões
+anteriores, então dá para recuperar uma memória sobrescrita. Atenção: o conteúdo fica nos
+servidores do GitHub, em texto simples (não criptografado por você); use um repositório
+**privado** e não coloque segredos nas memórias.
+
+1. No GitHub, crie um repositório **privado e vazio** (por exemplo, `hermes-data`).
+2. Responda **sim** na etapa 4/4 do instalador e informe `owner/repo` (ou preencha
+   `BACKUP_REPO` no `.env` e rode `./install.sh` de novo).
+3. O `scripts/backup_setup.sh` cria uma **chave de deploy SSH** própria (`~/.ssh/hermes_backup`)
+   e mostra a chave pública. Adicione-a em *Settings → Deploy keys* do repositório, marcando
+   **Allow write access**, e pressione Enter. A chave só acessa esse repositório, e nenhum
+   token fica no `.env` nem no contêiner do Hermes.
+4. Ele recusa repositórios **públicos**, clona em `~/.hermes-backup`, restaura um backup
+   existente se o Pi ainda não tiver memórias e ativa o `hermes-backup.timer` (todo dia às 06:00) e já faz o primeiro backup.
+
+**Guardrails**
+
+- **Nunca em repositório público.** Todo push (e todo restore) consulta a API do GitHub e é
+  **recusado** se o repositório for público, e também se a visibilidade não puder ser
+  confirmada (sem internet, limite da API etc.): o bloqueio falha para o lado seguro. Há duas
+  camadas: o `backup_sync.sh` e um hook `pre-push` no clone, que barra até um `git push`
+  manual dentro de `~/.hermes-backup`. O instalador também recusa ativar o backup.
+- **Horário fixo: todo dia às 06h00 da manhã.** O backup de `memories/`, `skills/` e
+  `agents/` é feito **uma vez por dia, às 06:00** (fuso horário do Pi; confira com
+  `timedatectl`), pelo `hermes-backup.timer`. Se o Pi estiver desligado nesse horário, o
+  backup roda assim que ele ligar.
+- **Outros momentos em que o backup roda:** uma vez no fim da instalação (primeiro backup) e
+  uma vez em cada desligamento limpo (`hermes-stop.sh`, limite de 60 s, sem travar o
+  desligamento se falhar), além de quando você rodar `./scripts/backup_sync.sh push` à mão.
+  Todos passam pelo guardrail acima. Fora desses momentos, mudanças feitas depois das 06:00
+  só entram no backup do dia seguinte (uma queda de energia não executa o backup de desligamento).
+
+Só há commit quando algo mudou. Nada é apagado do repositório por padrão; use
+`BACKUP_SYNC_DELETE=1` para espelhar também as remoções locais. Comandos manuais:
+
+```bash
+./scripts/backup_sync.sh push      # Pi -> GitHub
+./scripts/backup_sync.sh pull      # GitHub -> Pi (restaurar; sobrescreve arquivos locais diferentes)
+./scripts/backup_sync.sh status    # últimos commits do backup
+systemctl list-timers hermes-backup.timer
+```
+
+Para restaurar em um Pi novo, informe o mesmo repositório no instalador e adicione a nova
+chave de deploy: se não houver memórias locais, o backup é baixado antes de o Hermes iniciar.
+
+---
+
+## Custos estimados
+
+Valores aproximados em dólares, de memória; **confira os preços
+atuais** em [openrouter.ai/models](https://openrouter.ai/models) antes de contar com eles. O Raspberry
+Pi, o Docker, o Chromium e o Telegram não têm custo de licença (só a energia do Pi).
+
+### Backup no GitHub (opcional) — US$ 0
+
+Repositórios privados são gratuitos no GitHub (confira os limites atuais do plano). O backup
+tem poucos MB de texto e só gera commit quando algo muda, então não há custo extra. A chave de
+deploy e o `rsync`/`git` também não custam nada.
+
+### Modelos do OpenRouter
+
+O custo é por token, em cada mensagem enviada ao modelo (o modelo roda nos servidores do
+OpenRouter, não no Pi):
+
+| Modelo (`OPENROUTER_MODEL`)         | Entrada / saída por milhão de tokens | Observação                                                  |
+|-------------------------------------|--------------------------------------|-------------------------------------------------------------|
+| `liquid/lfm-3-1.7b:free` (padrão)   | US$ 0 / US$ 0                        | Limite de requisições; prompts podem ser retidos e usados em treino |
+| `liquid/lfm-3-1.7b` (pago)          | ~US$ 0,08 / ~US$ 0,20                | Sem a retenção da variante gratuita                         |
+| Outros modelos                      | variam muito                         | Veja a coluna de preços em [openrouter.ai/models](https://openrouter.ai/models) |
+
+Estimativa para o `liquid/lfm-3-1.7b` pago, com 100 mensagens por dia (3.000 por mês):
+
+- **Conversa simples** (~3 mil tokens de entrada e ~500 de saída por mensagem): cerca de
+  US$ 0,0003 por mensagem, ou **~US$ 1 por mês**.
+- **Uso intenso de ferramentas e navegador** (~20 mil tokens de entrada por mensagem, porque
+  o agente reenvia o histórico e o conteúdo das páginas): cerca de US$ 0,0017 por mensagem,
+  ou **~US$ 5 por mês**.
+
+Os agentes agendados (`cron/jobs`) também gastam tokens a cada execução: um job diário de
+~10 mil tokens custa centavos por mês. Modelos maiores (por exemplo, os da Anthropic, via
+`ANTHROPIC_API_KEY`) podem custar dezenas de vezes mais por token; consulte a tabela de preços
+do provedor. O OpenRouter também cobra uma taxa sobre a compra de créditos (por volta de 5%).
+Acompanhe o gasto real no painel do OpenRouter e defina um limite de crédito na sua conta.
+
+---
+
 ## Revisão de segurança
 
 A última etapa da instalação (`scripts/05_security_check.sh`) executa uma revisão rápida
@@ -380,8 +485,9 @@ Execute de novo quando quiser:
 
 ## Memória e desligamento
 
-A memória e as skills ficam apenas no Pi, em `~/.hermes` (memórias, skills, banco de
-dados de sessões). Nada é enviado para fora do dispositivo.
+A memória e as skills ficam no Pi, em `~/.hermes` (memórias, skills, banco de dados de
+sessões). Por padrão nada é enviado para fora do dispositivo; só o [backup no
+GitHub](#backup-no-github), se você ativá-lo, copia memórias, skills e agentes para o seu repositório privado.
 
 ```bash
 # Desligamento gracioso (recomendado)

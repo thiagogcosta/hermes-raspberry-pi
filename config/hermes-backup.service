@@ -1,0 +1,10 @@
+[Unit]
+Description=Push Hermes memories, skills and agents to the private GitHub backup repo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{USER}}
+Environment=REPO_DIR={{REPO_DIR}}
+ExecStart={{REPO_DIR}}/scripts/backup_sync.sh push

@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 hermes-raspberry-pi is a self-hosted Hermes Agent deployment for Raspberry Pi 3B+ running **Raspberry Pi OS (64-bit)** (the OS this project is built and tested on) that provides:
 - Telegram gateway with two-user allowlist
 - Optional Notion integration (official Notion MCP server, `mcp_servers.notion` in config.yaml)
-- Memory and skills stored locally on the Pi (no off-device copy)
+- Memory and skills stored locally on the Pi (optional backup to the user's own private GitHub repo)
 - Local Chromium browser for web search (no third-party APIs)
 
 ## Architecture
@@ -79,6 +79,18 @@ and tags `vX.Y.Z`. Preview with `bumpversion --dry-run --verbose patch`.
 `README.md` is written in Brazilian Portuguese (pt-BR); keep it that way when editing. Its
 TOC and badge anchors point at the Portuguese headings, so update them if a heading changes.
 
+## Cost notes
+
+Approximate figures (USD, from memory — tell the user to verify current pricing):
+
+- **GitHub backup (optional): $0.** Private repos are free; the data is a few MB of text.
+- **OpenRouter:** the default `liquid/lfm-3-1.7b:free` costs $0 but is rate limited and may retain
+  prompts for training; the paid `liquid/lfm-3-1.7b` is ~$0.08 in / ~$0.20 out per million tokens
+  (≈ $1/month for 100 simple messages/day, ≈ $5/month with heavy browser/tool use). Other models
+  vary widely; OpenRouter adds a fee (~5%) on credit purchases. Scheduled agents spend tokens per run.
+- If these numbers or the model/interval defaults change, update this section and the
+  "Custos estimados" section of `README.md` together.
+
 ## Installation Flow
 
 `install.sh` is an interactive entrypoint with two modes:
@@ -129,7 +141,7 @@ Tuning (set automatically):
 
 ## Memory Layout
 
-Memory and skills stay local to the Pi — there is no off-device backup:
+Memory and skills stay local to the Pi unless the optional GitHub backup is enabled (see below):
 
 - `~/.hermes/memories/MEMORY.md` — agent's global learned memory
 - `~/.hermes/memories/USER.md` — agent's notes on the user
@@ -154,6 +166,15 @@ These files are part of the implementation:
 ### Versioning
 - `.bumpversion.cfg` — bumpversion config: `current_version`, commit/tag settings, and the `README.md` version line + badge to rewrite
 - `Makefile` — `bump_patch`, `bump_minor`, `bump_major` targets wrapping `bumpversion`
+
+### GitHub backup (optional, off unless `BACKUP_REPO` is set in `.env`)
+**Guardrails — keep these invariants when editing:**
+- **Never push to a public repo.** `scripts/lib/backup_guard.sh` (`backup_guard_check`) asks the unauthenticated GitHub API (404 = private, 200 = public) and **fails closed** (anything else, e.g. offline/rate limit, also refuses). It runs on every `push` and `pull` in `backup_sync.sh`, in `backup_setup.sh`, and again from a `pre-push` hook installed in `~/.hermes-backup/.git/hooks`. Do not add a bypass flag.
+- **Schedule is explicit: memories/, skills/ and agents/ are backed up every day at 06:00 (6 AM, Pi local time)** by `hermes-backup.timer` (`Persistent=true` catches a missed run). There is no interval setting. Besides the timer, a push also runs once at the end of `backup_setup.sh` (first backup), on clean shutdown (`scripts/hermes-stop.sh`, `timeout 60`, never blocks shutdown) and on a manual `./scripts/backup_sync.sh push`; all of them go through the guardrail. If this changes, update the timer, `.env.example`, the script headers and the README "Backup no GitHub" section together.
+- `scripts/backup_sync.sh push|pull|status` — rsyncs `~/.hermes/memories`→`memories/`, `~/.hermes/skills`→`skills/`, `cron/jobs`→`agents/` into a local clone (`~/.hermes-backup`) of a PRIVATE GitHub repo, then commits/pushes (`pull` restores). Auth is a dedicated SSH deploy key `~/.ssh/hermes_backup` (via `GIT_SSH_COMMAND`), so no token lives in `.env` (docker-compose passes the whole `.env` to the container). Never deletes in the repo unless `BACKUP_SYNC_DELETE=1`. Re-execs as the repo owner (with that user's HOME) when run as root (systemd stop hook). `state.db` is deliberately not synced.
+- `scripts/backup_setup.sh` — install step (runs after `02_hermes_init.sh`, before Hermes starts): installs git/rsync, creates the deploy key and prints the public key (interactive wait until the user adds it with write access), **refuses a public repo** (unauthenticated GitHub API check), clones, restores when there are no local memories, installs the timer. Normalises `owner/repo`/https to `git@github.com:owner/repo.git`. Never fails the install.
+- `config/hermes-backup.service` / `.timer` — systemd units (`{{REPO_DIR}}`, `{{USER}}` substituted); the timer is `OnCalendar=*-*-* 06:00:00`, `Persistent=true`; `scripts/hermes-stop.sh` also pushes on shutdown.
+- `.env` keys: `BACKUP_REPO`, `BACKUP_BRANCH`, `BACKUP_SYNC_DELETE` (step 4/4 of `00_configure.sh`).
 
 ### Browser Server
 - `browser/browser_server.py` — FastAPI server with Playwright endpoints (`/search`, `/fetch`, `/health`)

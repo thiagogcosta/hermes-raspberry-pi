@@ -26,10 +26,14 @@ TELEGRAM_ALLOWED_USERS="$(env_get "$ENV_FILE" TELEGRAM_ALLOWED_USERS)"
 ANTHROPIC_API_KEY="$(env_get "$ENV_FILE" ANTHROPIC_API_KEY)"
 OPENROUTER_API_KEY="$(env_get "$ENV_FILE" OPENROUTER_API_KEY)"
 NOTION_TOKEN="$(env_get "$ENV_FILE" NOTION_TOKEN)"
+BACKUP_REPO="$(env_get "$ENV_FILE" BACKUP_REPO)"
+BACKUP_BRANCH="$(env_get "$ENV_FILE" BACKUP_BRANCH)"
+BACKUP_SYNC_DELETE="$(env_get "$ENV_FILE" BACKUP_SYNC_DELETE)"
 OPENROUTER_MODEL="$(env_get "$ENV_FILE" OPENROUTER_MODEL)"
 
 # ── Validators ────────────────────────────────────────────────
 valid_user_ids() { [[ "$1" =~ ^[0-9]+(,[0-9]+)*$ ]]; }
+valid_repo() { [[ "$1" =~ ^(git@github\.com:|https://github\.com/)?[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; }
 valid_notion_token() { [[ "$1" =~ ^(ntn_|secret_)[A-Za-z0-9_]+$ ]]; }
 
 write_env() {
@@ -49,6 +53,11 @@ write_env() {
     echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}"
     echo "OPENROUTER_API_KEY=${OPENROUTER_API_KEY}"
     echo "OPENROUTER_MODEL=${OPENROUTER_MODEL}"
+    echo
+    echo "# Backup of memories/skills/agents to a PRIVATE GitHub repo (leave BACKUP_REPO empty to disable)"
+    echo "BACKUP_REPO=${BACKUP_REPO}"
+    echo "BACKUP_BRANCH=${BACKUP_BRANCH}"
+    echo "BACKUP_SYNC_DELETE=${BACKUP_SYNC_DELETE}"
     echo
     echo "# Runtime tuning"
     echo "HERMES_MEM_LIMIT=${MEM_LIMIT}"
@@ -71,7 +80,7 @@ note "Answer the prompts below. Press Enter to keep a shown default."
 echo
 
 # ── Channel (Telegram) — skippable ────────────────────────────
-note "Step 1/3 · Telegram channel"
+note "Step 1/4 · Telegram channel"
 if prompt_yesno "Configure the Telegram channel now? (skip to set it up later)" "y"; then
   prompt_secret "Telegram bot token (from @BotFather)" TELEGRAM_BOT_TOKEN "$TELEGRAM_BOT_TOKEN"
   while :; do
@@ -88,7 +97,7 @@ fi
 echo
 
 # ── Notion — skippable ────────────────────────────────────────
-note "Step 2/3 · Notion integration"
+note "Step 2/4 · Notion integration"
 if prompt_yesno "Configure Notion now? (skip to set it up later)" "n"; then
   note "Create an internal integration at https://www.notion.so/profile/integrations,"
   note "then share your pages/databases with it (page menu → Connections)."
@@ -106,7 +115,7 @@ fi
 echo
 
 # ── LLM provider — skippable ──────────────────────────────────
-note "Step 3/3 · LLM provider"
+note "Step 3/4 · LLM provider"
 if prompt_yesno "Configure an LLM provider now? (skip to set it up later)" "y"; then
   local_provider=""
   prompt_value "Provider [anthropic/openrouter/both]" local_provider "anthropic"
@@ -128,7 +137,29 @@ else
 fi
 echo
 
+# ── GitHub backup — skippable ─────────────────────────────────
+note "Step 4/4 · Backup to a private GitHub repo (memories, skills, agents)"
+note "GUARDRAIL: pushing to a public repository is blocked. Backup runs every day at 06:00."
+note "Optional. Create an EMPTY PRIVATE repository first (e.g. hermes-data). The installer"
+note "creates an SSH deploy key and asks you to add it to that repo with write access."
+if prompt_yesno "Back up memories, skills and agents to a private GitHub repo?" "n"; then
+  while :; do
+    prompt_value "Backup repo (owner/repo or git@github.com:owner/repo.git)" BACKUP_REPO "$BACKUP_REPO"
+    if [[ -z "$BACKUP_REPO" ]] || valid_repo "$BACKUP_REPO"; then break; fi
+    warn "That does not look like a GitHub repo (expected owner/repo)."
+    BACKUP_REPO=""
+  done
+  if [[ -n "$BACKUP_REPO" ]]; then
+    prompt_value "Branch" BACKUP_BRANCH "${BACKUP_BRANCH:-main}"
+  fi
+else
+  info "Skipped GitHub backup. Set BACKUP_REPO in .env later and re-run ./install.sh."
+fi
+echo
+
 # Defaults for tuning values when starting from scratch.
+BACKUP_BRANCH="${BACKUP_BRANCH:-main}"
+
 OPENROUTER_MODEL="${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}"
 BROWSER_PORT="${BROWSER_PORT:-5555}"
 DASHBOARD="${DASHBOARD:-1}"

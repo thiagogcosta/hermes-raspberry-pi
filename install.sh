@@ -68,6 +68,7 @@ run_local() {
   local scripts=(
     "scripts/01_system_deps.sh"
     "scripts/02_hermes_init.sh"
+    "scripts/backup_setup.sh"
     "scripts/03_browser_setup.sh"
     "scripts/04_hermes_start.sh"
     "scripts/cron_jobs.sh"
