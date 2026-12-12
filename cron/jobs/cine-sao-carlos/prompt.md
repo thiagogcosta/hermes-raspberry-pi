@@ -17,9 +17,12 @@ Rules:
 1. If the output starts with "ERRO:", or the film list is empty, do NOT write anything to Notion and
    do NOT guess films. Reply in one line: "⚠️ Cine São Carlos: não consegui ler os filmes hoje (<reason>)."
 2. Otherwise use your Notion tools to search for the page titled exactly "Filmes do Cine São Carlos".
-   - If it does not exist or is not shared with the integration, do NOT create it somewhere else.
-     Reply in one line asking the user to create a page with that name in Notion and share it with the
-     integration (page menu → Connections).
+   - If it does not exist, create it as a child page of the parent page titled exactly "SNES Hermes"
+     (search for that parent first), with that exact title, and then continue with rule 3. Never create it
+     anywhere else and never create a second page with the same title.
+   - If the parent "SNES Hermes" cannot be found or is not shared with the integration, or the creation
+     fails, do NOT write anywhere else. Reply in one line asking the user to share the "SNES Hermes"
+     page with the integration (page menu → Connections).
 3. Read the page. If a heading for today's date (dd/mm/aaaa) already exists, replace the bullet list
    under it with the current films (so a re-run never duplicates a day). Otherwise append at the end
    of the page:

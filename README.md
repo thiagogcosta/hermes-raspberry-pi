@@ -368,15 +368,17 @@ docker exec -it hermes hermes cron run "<NAME do job.env>"             # dispare
    HTML bruto vem vazio);
 2. localiza o título **"Filmes em cartaz"** e lê os nomes dos filmes (`.movie-name`) no bloco
    logo abaixo dele;
-3. o agente grava na página **"Filmes do Cine São Carlos"** do Notion uma seção com a data
+3. o agente grava na página **"Filmes do Cine São Carlos"** do Notion (criando-a em "SNES Hermes" se faltar) uma seção com a data
    (`dd/mm/aaaa — dia da semana`) e a lista dos filmes, sem apagar os dias anteriores (se rodar
    duas vezes no mesmo dia, atualiza a seção do dia em vez de duplicar);
 4. envia uma confirmação curta no Telegram. Se o site mudar de layout ou ficar fora do ar, nada
    é gravado e você recebe um aviso.
 
 Requisitos: o [Notion configurado](#integração-com-o-notion) e uma página chamada exatamente
-**Filmes do Cine São Carlos**, criada por você e compartilhada com a integração (o agente não
-cria a página). Para testar agora: `docker exec -it hermes hermes cron run "Cine São Carlos - filmes em cartaz"`.
+**SNES Hermes**, compartilhada com a integração (página → **⋯ → Conexões**). Se a página
+**Filmes do Cine São Carlos** ainda não existir, o agente a cria **dentro da "SNES Hermes"**
+(uma integração do Notion só consegue criar páginas dentro de uma página-pai compartilhada).
+Na criação, a integração precisa da capacidade "Insert content" (notion.so/profile/integrations). Para testar agora: `docker exec -it hermes hermes cron run "Cine São Carlos - filmes em cartaz"`.
 Se o servidor de navegador já estava rodando, reinicie-o para ganhar o endpoint novo:
 `sudo systemctl restart hermes-browser`.
 
