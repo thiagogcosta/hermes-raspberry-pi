@@ -407,23 +407,27 @@ servidores do GitHub, em texto simples (não criptografado por você); use um re
 
 1. No GitHub, **crie você mesmo** um repositório **privado e vazio** (por exemplo,
    `hermes-data`). O instalador **nunca cria** o repositório: você o envia.
-2. Responda **sim** na etapa 4/4 do instalador e informe `owner/repo` (ou preencha
-   `BACKUP_REPO` no `.env` e rode `./install.sh` de novo).
-3. O `scripts/backup_setup.sh` cria uma **chave de deploy SSH** própria (`~/.ssh/hermes_backup`)
-   e oferece **cadastrá-la no seu repositório automaticamente**. Basta colar um token do GitHub
-   ([github.com/settings/tokens](https://github.com/settings/tokens), clássico, escopo `repo`;
-   para repositório de organização, a conta precisa de permissão de administração). Com ele o
-   instalador:
-   - **confirma que o repositório existe e é privado** (recusa continuar se for público e
-     avisa, sem criar nada, se não o encontrar);
-   - **registra a chave de deploy** com permissão de escrita.
+2. Responda **sim** na etapa 4/4 do instalador. Antes do repositório, ele pede a sua
+   **conta do GitHub** (usuário ou organização dona do repositório) e, opcionalmente, um
+   **token** ([github.com/settings/tokens](https://github.com/settings/tokens), clássico, escopo
+   `repo`; para repositório de organização, a conta precisa de permissão de administração).
+   Com o token o instalador:
+   - **conecta ao GitHub** e mostra com qual usuário entrou ("Connected to GitHub as …"),
+     preenchendo o usuário sozinho se você o deixar em branco;
+   - **confirma na hora** que o repositório existe e é privado (recusa um público e avisa, sem
+     criar nada, se não o encontrar);
+   - depois, no `scripts/backup_setup.sh`, **registra a chave de deploy** com permissão de escrita.
 
-   O token é digitado sem eco, usado só nessas chamadas à API e **descartado**: não vai para o
-   disco, para o `.env` nem para o contêiner. Apague-o em *Settings → Developer settings*
-   depois. Para rodar sem perguntas, exporte `HERMES_GITHUB_TOKEN` na execução.
-4. **Se preferir fazer à mão** (ou responder não): adicione a chave pública mostrada em
-   *Settings → Deploy keys* do seu repositório, marcando **Allow write access**, e pressione
-   Enter. A chave só acessa esse repositório.
+   Em seguida pede o repositório: pode ser só o nome (`hermes-data`, que vira
+   `<usuario>/hermes-data`), `owner/repo` ou a URL SSH. Você também pode preencher
+   `GITHUB_USER` e `BACKUP_REPO` no `.env` e rodar `./install.sh` de novo.
+3. O `scripts/backup_setup.sh` cria uma **chave de deploy SSH** própria (`~/.ssh/hermes_backup`).
+   O token é digitado sem eco, entra no `.env` só até esse passo e é **apagado do `.env` logo no
+   início do `backup_setup.sh`**, antes de o contêiner subir (no modo remoto, a cópia do seu
+   notebook também é apagada). Apague-o em *Settings → Developer settings* depois. Sem token (ou
+   respondendo não), **faça à mão**: adicione a chave pública mostrada em *Settings → Deploy
+   keys* do seu repositório, marcando **Allow write access**, e pressione Enter. A chave só
+   acessa esse repositório. Para rodar sem perguntas, também vale exportar `HERMES_GITHUB_TOKEN`.
 4. Ele recusa repositórios **públicos**, clona em `~/.hermes-backup`, restaura um backup
    existente se o Pi ainda não tiver memórias e ativa o `hermes-backup.timer` (todo dia às 06:00) e já faz o primeiro backup.
 

@@ -17,6 +17,12 @@ source "$REPO_DIR/scripts/lib/common.sh"
 source "$REPO_DIR/scripts/lib/backup_guard.sh"
 
 ENV_FILE="$REPO_DIR/.env"
+# GITHUB_TOKEN (typed in the installer) is taken out of .env immediately, before anything else can
+# fail or exit: .env is passed to the Hermes container, so the token must never stay there.
+GH_TOKEN_ENV="$(env_get "$ENV_FILE" GITHUB_TOKEN)"
+if [[ -n "$GH_TOKEN_ENV" ]]; then
+  env_set "$ENV_FILE" GITHUB_TOKEN ""; chmod 600 "$ENV_FILE"
+fi
 BACKUP_REPO="$(env_get "$ENV_FILE" BACKUP_REPO)"
 BACKUP_BRANCH="$(env_get "$ENV_FILE" BACKUP_BRANCH)"; BACKUP_BRANCH="${BACKUP_BRANCH:-main}"
 CLONE="$HOME/.hermes-backup"
@@ -63,7 +69,7 @@ can_access() { git ls-remote "$BACKUP_REPO" >/dev/null 2>&1; }
 # The backup repository is ALWAYS supplied by the user (BACKUP_REPO); it is never created here.
 # A one-off GitHub token is used only to confirm that the repo exists and is PRIVATE and to
 # register the deploy key with write access. The token is read silently, used only for these
-# API calls and never written to disk or .env. Classic token scope needed: `repo`
+# API calls and never left in .env (taken from GITHUB_TOKEN above, or HERMES_GITHUB_TOKEN). Classic token scope needed: `repo`
 # (fine-grained: Administration + Contents read/write on the repo). Revoke it afterwards.
 gh_api() {  # gh_api METHOD PATH [json]  -> sets GH_CODE and GH_BODY
   local out
@@ -75,7 +81,7 @@ gh_api() {  # gh_api METHOD PATH [json]  -> sets GH_CODE and GH_BODY
 github_configure() {
   command -v jq &>/dev/null || { warn "jq is needed for the automatic setup (sudo apt install jq)."; return 1; }
   local login pub
-  GH_TOKEN="${HERMES_GITHUB_TOKEN:-}"
+  GH_TOKEN="${HERMES_GITHUB_TOKEN:-$GH_TOKEN_ENV}"
   if [[ -z "$GH_TOKEN" ]]; then
     note "Create a token at https://github.com/settings/tokens (classic, scope: repo). It is"
     note "used once, kept only in memory, and you should delete it afterwards."
@@ -117,7 +123,7 @@ github_configure() {
   return 1
 }
 
-if ! can_access && { [[ -n "${HERMES_GITHUB_TOKEN:-}" ]] || { [[ -t 0 ]] \
+if ! can_access && { [[ -n "${HERMES_GITHUB_TOKEN:-$GH_TOKEN_ENV}" ]] || { [[ -t 0 ]] \
      && prompt_yesno "Add the deploy key to your private repo automatically (needs a one-off GitHub token)?" "y"; }; }; then
   github_configure || warn "Automatic GitHub setup did not complete; falling back to the manual steps."
 fi

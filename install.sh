@@ -143,6 +143,9 @@ run_remote() {
   ssh -t "${ssh_opts[@]}" "$target" \
     "cd '$remote_dir' && chmod +x install.sh && ./install.sh --local --noninteractive"
 
+  # The Pi already removed its copy of the one-off GitHub token; remove ours too.
+  env_set "$REPO_DIR/.env" GITHUB_TOKEN ""; chmod 600 "$REPO_DIR/.env"
+
   print_summary "remote" "$target" "${ssh_opts[*]}"
 }
 

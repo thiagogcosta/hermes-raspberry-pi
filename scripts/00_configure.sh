@@ -26,6 +26,9 @@ TELEGRAM_ALLOWED_USERS="$(env_get "$ENV_FILE" TELEGRAM_ALLOWED_USERS)"
 ANTHROPIC_API_KEY="$(env_get "$ENV_FILE" ANTHROPIC_API_KEY)"
 OPENROUTER_API_KEY="$(env_get "$ENV_FILE" OPENROUTER_API_KEY)"
 NOTION_TOKEN="$(env_get "$ENV_FILE" NOTION_TOKEN)"
+GITHUB_USER="$(env_get "$ENV_FILE" GITHUB_USER)"
+# One-off token: scripts/backup_setup.sh reads it, registers the deploy key and blanks it in .env.
+GITHUB_TOKEN="$(env_get "$ENV_FILE" GITHUB_TOKEN)"
 BACKUP_REPO="$(env_get "$ENV_FILE" BACKUP_REPO)"
 BACKUP_BRANCH="$(env_get "$ENV_FILE" BACKUP_BRANCH)"
 BACKUP_SYNC_DELETE="$(env_get "$ENV_FILE" BACKUP_SYNC_DELETE)"
@@ -34,6 +37,14 @@ OPENROUTER_MODEL="$(env_get "$ENV_FILE" OPENROUTER_MODEL)"
 # ── Validators ────────────────────────────────────────────────
 valid_user_ids() { [[ "$1" =~ ^[0-9]+(,[0-9]+)*$ ]]; }
 valid_repo() { [[ "$1" =~ ^(git@github\.com:|https://github\.com/)?[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; }
+gh_get() {  # gh_get PATH -> sets GH_CODE and GH_BODY (uses GITHUB_TOKEN; header read from stdin)
+  local out
+  out="$(printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" \
+    | curl -sS -m 20 -K - -H "Accept: application/vnd.github+json" \
+        -w '\n%{http_code}' "https://api.github.com$1" 2>/dev/null)" || out=$'\n000'
+  GH_CODE="${out##*$'\n'}"; GH_BODY="${out%$'\n'*}"
+}
+gh_field() { sed -n -E "s/.*\"$1\": *\"?([^\",}]*)\"?.*/\1/p" <<<"$GH_BODY" | head -n1; }
 valid_notion_token() { [[ "$1" =~ ^(ntn_|secret_)[A-Za-z0-9_]+$ ]]; }
 
 write_env() {
@@ -55,6 +66,9 @@ write_env() {
     echo "OPENROUTER_MODEL=${OPENROUTER_MODEL}"
     echo
     echo "# Backup of memories/skills/agents to a PRIVATE GitHub repo (leave BACKUP_REPO empty to disable)"
+    echo "GITHUB_USER=${GITHUB_USER}"
+    echo "# One-off token: blanked by scripts/backup_setup.sh right after it registers the deploy key."
+    echo "GITHUB_TOKEN=${GITHUB_TOKEN}"
     echo "BACKUP_REPO=${BACKUP_REPO}"
     echo "BACKUP_BRANCH=${BACKUP_BRANCH}"
     echo "BACKUP_SYNC_DELETE=${BACKUP_SYNC_DELETE}"
@@ -134,15 +148,54 @@ echo
 # ── GitHub backup — skippable ─────────────────────────────────
 note "Step 4/4 · Backup to a private GitHub repo (memories, skills, agents)"
 note "GUARDRAIL: pushing to a public repository is blocked. Backup runs every day at 06:00."
-note "Optional. First create an EMPTY PRIVATE repository on GitHub (e.g. hermes-data) and"
-note "enter it below — the installer never creates the repo. It creates an SSH deploy key and can"
-note "add it to your repo for you."
+note "Optional. First create an EMPTY PRIVATE repository on GitHub (e.g. hermes-data); the installer"
+note "never creates it. You will give your GitHub user and (optionally) a token, then the repo."
 if prompt_yesno "Back up memories, skills and agents to a private GitHub repo?" "n"; then
+  # 1) Connect with the GitHub user and token (the token is optional).
+  prompt_value "GitHub user or organisation that owns the backup repo" GITHUB_USER "$GITHUB_USER"
+  note "Optional GitHub token (classic, scope: repo — https://github.com/settings/tokens). With it the"
+  note "installer checks the repo and registers the deploy key for you; it is used once and removed"
+  note "from .env right after. Press Enter to skip and add the key by hand."
+  prompt_secret "GitHub token" GITHUB_TOKEN "$GITHUB_TOKEN"
+  if [[ -n "$GITHUB_TOKEN" ]]; then
+    gh_get /user
+    if [[ "$GH_CODE" == "200" ]]; then
+      info "✓ Connected to GitHub as $(gh_field login)."
+      [[ -n "$GITHUB_USER" ]] || GITHUB_USER="$(gh_field login)"
+    else
+      warn "GitHub rejected the token (HTTP $GH_CODE) — continuing without it."
+      GITHUB_TOKEN=""
+    fi
+  fi
+
+  # 2) The private repo, which YOU create beforehand (the installer never creates it).
   while :; do
-    prompt_value "Backup repo (owner/repo or git@github.com:owner/repo.git)" BACKUP_REPO "$BACKUP_REPO"
-    if [[ -z "$BACKUP_REPO" ]] || valid_repo "$BACKUP_REPO"; then break; fi
-    warn "That does not look like a GitHub repo (expected owner/repo)."
-    BACKUP_REPO=""
+    prompt_value "Backup repo (name, owner/repo or git@github.com:owner/repo.git)" BACKUP_REPO \
+      "${BACKUP_REPO:-${GITHUB_USER:+$GITHUB_USER/hermes-data}}"
+    # A bare name belongs to the user/organisation entered above.
+    if [[ -n "$BACKUP_REPO" && "$BACKUP_REPO" != */* && -n "$GITHUB_USER" ]]; then
+      BACKUP_REPO="$GITHUB_USER/$BACKUP_REPO"
+    fi
+    if [[ -z "$BACKUP_REPO" ]]; then break; fi
+    if ! valid_repo "$BACKUP_REPO"; then
+      warn "That does not look like a GitHub repo (expected owner/repo)."; BACKUP_REPO=""; continue
+    fi
+    # With a token we can confirm right now that it exists and is private.
+    if [[ -n "$GITHUB_TOKEN" ]]; then
+      slug="${BACKUP_REPO#git@github.com:}"; slug="${slug#https://github.com/}"; slug="${slug%.git}"
+      gh_get "/repos/$slug"
+      if [[ "$GH_CODE" == "200" && "$(gh_field private)" == "true" ]]; then
+        info "✓ github.com/$slug exists and is private."
+      elif [[ "$GH_CODE" == "200" ]]; then
+        warn "GUARDRAIL: github.com/$slug is PUBLIC. Make it private (or use another repo)."; BACKUP_REPO=""; continue
+      elif [[ "$GH_CODE" == "404" ]]; then
+        warn "github.com/$slug was not found. Create an EMPTY PRIVATE repo with that name on GitHub, then enter it again."
+        BACKUP_REPO=""; continue
+      else
+        warn "Could not check github.com/$slug (HTTP $GH_CODE); it will be checked again during the install."
+      fi
+    fi
+    break
   done
   if [[ -n "$BACKUP_REPO" ]]; then
     prompt_value "Branch" BACKUP_BRANCH "${BACKUP_BRANCH:-main}"
