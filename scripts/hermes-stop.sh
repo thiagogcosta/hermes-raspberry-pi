@@ -18,4 +18,3 @@ echo "[hermes-stop] Hermes stopped."
 if [[ -x "$SCRIPT_DIR/backup_sync.sh" ]]; then
   timeout 60 "$SCRIPT_DIR/backup_sync.sh" push || echo "[hermes-stop] backup push skipped/failed."
 fi
-

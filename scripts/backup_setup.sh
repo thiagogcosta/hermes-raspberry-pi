@@ -58,8 +58,72 @@ if ! backup_guard_check "$SLUG"; then
 fi
 
 can_access() { git ls-remote "$BACKUP_REPO" >/dev/null 2>&1; }
+
+# ── GitHub configuration (automatic) ──────────────────────────
+# The backup repository is ALWAYS supplied by the user (BACKUP_REPO); it is never created here.
+# A one-off GitHub token is used only to confirm that the repo exists and is PRIVATE and to
+# register the deploy key with write access. The token is read silently, used only for these
+# API calls and never written to disk or .env. Classic token scope needed: `repo`
+# (fine-grained: Administration + Contents read/write on the repo). Revoke it afterwards.
+gh_api() {  # gh_api METHOD PATH [json]  -> sets GH_CODE and GH_BODY
+  local out
+  out="$(printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" \
+    | curl -sS -m 30 -K - -X "$1" -H "Accept: application/vnd.github+json" \
+        ${3:+-d "$3"} -w '\n%{http_code}' "https://api.github.com$2" 2>/dev/null)" || out=$'\n000'
+  GH_CODE="${out##*$'\n'}"; GH_BODY="${out%$'\n'*}"
+}
+github_configure() {
+  command -v jq &>/dev/null || { warn "jq is needed for the automatic setup (sudo apt install jq)."; return 1; }
+  local login pub
+  GH_TOKEN="${HERMES_GITHUB_TOKEN:-}"
+  if [[ -z "$GH_TOKEN" ]]; then
+    note "Create a token at https://github.com/settings/tokens (classic, scope: repo). It is"
+    note "used once, kept only in memory, and you should delete it afterwards."
+    prompt_secret "GitHub token" GH_TOKEN ""
+  fi
+  [[ -n "$GH_TOKEN" ]] || return 1
+
+  gh_api GET /user
+  [[ "$GH_CODE" == "200" ]] || { warn "GitHub rejected the token (HTTP $GH_CODE)."; GH_TOKEN=""; return 1; }
+  login="$(jq -r .login <<<"$GH_BODY")"
+
+  gh_api GET "/repos/$SLUG"
+  if [[ "$GH_CODE" == "200" ]]; then
+    if [[ "$(jq -r .private <<<"$GH_BODY")" != "true" ]]; then
+      warn "GUARDRAIL: github.com/$SLUG is PUBLIC — refusing to configure it. Make it private first."
+      GH_TOKEN=""; return 1
+    fi
+    info "✓ Private repository github.com/$SLUG already exists."
+  elif [[ "$GH_CODE" == "404" ]]; then
+    warn "github.com/$SLUG was not found with this token. Create an EMPTY PRIVATE repository with that"
+    warn "name yourself (this installer never creates it) — or fix BACKUP_REPO — and re-run."
+    GH_TOKEN=""; return 1
+  else
+    warn "Could not check github.com/$SLUG (HTTP $GH_CODE)."; GH_TOKEN=""; return 1
+  fi
+
+  pub="$(cut -d' ' -f1,2 "$KEY.pub")"
+  gh_api POST "/repos/$SLUG/keys" "$(jq -nc --arg t "hermes-backup@$(hostname)" --arg k "$pub" '{title:$t, key:$k, read_only:false}')"
+  if [[ "$GH_CODE" == "201" ]]; then
+    info "✓ Deploy key (write access) added to github.com/$SLUG."
+  elif [[ "$GH_CODE" == "422" ]]; then
+    info "Deploy key already registered on GitHub."
+  else
+    warn "Could not add the deploy key (HTTP $GH_CODE: $(jq -r .message <<<"$GH_BODY" 2>/dev/null))."
+    GH_TOKEN=""; return 1
+  fi
+  GH_TOKEN=""   # forget the token
+  local i; for i in 1 2 3 4 5; do can_access && return 0; sleep 2; done
+  return 1
+}
+
+if ! can_access && { [[ -n "${HERMES_GITHUB_TOKEN:-}" ]] || { [[ -t 0 ]] \
+     && prompt_yesno "Add the deploy key to your private repo automatically (needs a one-off GitHub token)?" "y"; }; }; then
+  github_configure || warn "Automatic GitHub setup did not complete; falling back to the manual steps."
+fi
+
 if ! can_access; then
-  warn "The Pi cannot access $SLUG yet. Add this public key as a deploy key WITH WRITE ACCESS:"
+  warn "The Pi cannot access $SLUG yet. It must be an existing PRIVATE repo you created. Add this public key as a deploy key WITH WRITE ACCESS:"
   warn "  https://github.com/$SLUG/settings/keys/new   (tick \"Allow write access\")"
   echo
   cat "$KEY.pub"

@@ -7,3 +7,7 @@ __pycache__/
 browser/venv/
 plans/
 .DS_Store
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/

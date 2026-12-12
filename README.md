@@ -45,6 +45,7 @@ quedas de energia.
 - [Resiliência a reinicializações e quedas de energia](#resiliência-a-reinicializações-e-quedas-de-energia)
 - [Logs](#logs)
 - [Versionamento](#versionamento)
+- [Desenvolvimento e qualidade](#desenvolvimento-e-qualidade)
 - [Licença](#licença)
 - [Como citar](#como-citar)
 - [Contribuindo](#contribuindo)
@@ -219,7 +220,7 @@ Where is Hermes being installed?
 
 Em seguida, pergunta tudo o que precisa e escreve o `.env` para você: o token do bot do
 Telegram e os IDs de usuários permitidos, o token do Notion (opcional), depois o provedor
-de LLM (Anthropic, OpenRouter ou ambos) e, para o OpenRouter, o id do modelo (veja
+de LLM (ele pede a chave da **Anthropic** e a do **OpenRouter**; deixe uma em branco se não for usá-la) e, para o OpenRouter, o id do modelo (veja
 [Escolhendo o modelo de LLM](#escolhendo-o-modelo-de-llm)) e, por fim, o repositório privado
 de [backup no GitHub](#backup-no-github) (opcional).
 O canal do Telegram, o Notion, o provedor de LLM e o backup no GitHub são todos **opcionais**: pule e
@@ -357,6 +358,28 @@ $EDITOR cron/jobs/meu-agente/job.env cron/jobs/meu-agente/prompt.md    # defina 
 docker exec -it hermes hermes cron run "<NAME do job.env>"             # dispare uma vez para testar
 ```
 
+### Agente incluído: filmes do Cine São Carlos
+
+[`cron/jobs/cine-sao-carlos`](cron/jobs/cine-sao-carlos) roda **todos os dias às 12:00** (fuso
+`America/Sao_Paulo`) e mantém uma página do Notion com o histórico dos filmes em cartaz:
+
+1. o `collect.py` pede ao servidor de navegador o **DOM renderizado** de
+   <https://csingresso.com.br/home/cidade/3548906> (`POST /dom`; o site é um app Angular, então o
+   HTML bruto vem vazio);
+2. localiza o título **"Filmes em cartaz"** e lê os nomes dos filmes (`.movie-name`) no bloco
+   logo abaixo dele;
+3. o agente grava na página **"Filmes do Cine São Carlos"** do Notion uma seção com a data
+   (`dd/mm/aaaa — dia da semana`) e a lista dos filmes, sem apagar os dias anteriores (se rodar
+   duas vezes no mesmo dia, atualiza a seção do dia em vez de duplicar);
+4. envia uma confirmação curta no Telegram. Se o site mudar de layout ou ficar fora do ar, nada
+   é gravado e você recebe um aviso.
+
+Requisitos: o [Notion configurado](#integração-com-o-notion) e uma página chamada exatamente
+**Filmes do Cine São Carlos**, criada por você e compartilhada com a integração (o agente não
+cria a página). Para testar agora: `docker exec -it hermes hermes cron run "Cine São Carlos - filmes em cartaz"`.
+Se o servidor de navegador já estava rodando, reinicie-o para ganhar o endpoint novo:
+`sudo systemctl restart hermes-browser`.
+
 As agendas usam o fuso horário do Pi, a menos que o job defina `TIMEZONE`. Um job também
 pode executar um script simples sem LLM (`MODE="script"`), o que é mais barato e confiável
 para alertas simples. Os jobs só disparam enquanto o contêiner do Hermes está rodando, o
@@ -380,13 +403,25 @@ anteriores, então dá para recuperar uma memória sobrescrita. Atenção: o con
 servidores do GitHub, em texto simples (não criptografado por você); use um repositório
 **privado** e não coloque segredos nas memórias.
 
-1. No GitHub, crie um repositório **privado e vazio** (por exemplo, `hermes-data`).
+1. No GitHub, **crie você mesmo** um repositório **privado e vazio** (por exemplo,
+   `hermes-data`). O instalador **nunca cria** o repositório: você o envia.
 2. Responda **sim** na etapa 4/4 do instalador e informe `owner/repo` (ou preencha
    `BACKUP_REPO` no `.env` e rode `./install.sh` de novo).
 3. O `scripts/backup_setup.sh` cria uma **chave de deploy SSH** própria (`~/.ssh/hermes_backup`)
-   e mostra a chave pública. Adicione-a em *Settings → Deploy keys* do repositório, marcando
-   **Allow write access**, e pressione Enter. A chave só acessa esse repositório, e nenhum
-   token fica no `.env` nem no contêiner do Hermes.
+   e oferece **cadastrá-la no seu repositório automaticamente**. Basta colar um token do GitHub
+   ([github.com/settings/tokens](https://github.com/settings/tokens), clássico, escopo `repo`;
+   para repositório de organização, a conta precisa de permissão de administração). Com ele o
+   instalador:
+   - **confirma que o repositório existe e é privado** (recusa continuar se for público e
+     avisa, sem criar nada, se não o encontrar);
+   - **registra a chave de deploy** com permissão de escrita.
+
+   O token é digitado sem eco, usado só nessas chamadas à API e **descartado**: não vai para o
+   disco, para o `.env` nem para o contêiner. Apague-o em *Settings → Developer settings*
+   depois. Para rodar sem perguntas, exporte `HERMES_GITHUB_TOKEN` na execução.
+4. **Se preferir fazer à mão** (ou responder não): adicione a chave pública mostrada em
+   *Settings → Deploy keys* do seu repositório, marcando **Allow write access**, e pressione
+   Enter. A chave só acessa esse repositório.
 4. Ele recusa repositórios **públicos**, clona em `~/.hermes-backup`, restaura um backup
    existente se o Pi ainda não tiver memórias e ativa o `hermes-backup.timer` (todo dia às 06:00) e já faz o primeiro backup.
 
@@ -512,7 +547,7 @@ make bump_minor            # 0.1.0 -> 0.2.0  (novas funcionalidades)
 make bump_major            # 0.1.0 -> 1.0.0  (mudanças incompatíveis)
 ```
 
-Cada comando atualiza `.bumpversion.cfg` e este README, cria o commit
+Cada comando atualiza `.bumpversion.cfg`, o `pyproject.toml` e este README, cria o commit
 `[release] bump version: X → Y` e a tag `vX.Y.Z`. A árvore git precisa estar limpa
 (sem alterações pendentes). Para só simular: `bumpversion --dry-run --verbose patch`.
 
@@ -543,6 +578,33 @@ PapaDanielVi, também licenciado sob MIT.
   note         = {MIT License. Based on hermes-pi by PapaDanielVi.}
 }
 ```
+
+---
+
+## Desenvolvimento e qualidade
+
+O projeto usa **Poetry** (dependências e `pyproject.toml`), **Ruff** (lint e formatação) e
+**pre-commit** (roda tudo antes de cada commit). Isso vale só para quem mexe no código; para
+apenas instalar o Hermes no Pi nada disso é necessário (o servidor de navegador usa o
+`browser/requirements.txt`, mantido em sincronia com o `pyproject.toml`).
+
+```bash
+make lock         # gera o poetry.lock (Poetry 1.8.3)
+make quality      # instala o pre-commit (3.8.0) e roda ruff, ruff-format e checks em todos os arquivos
+make tests        # pytest com cobertura (mínimo de 70%)
+make local-start  # sobe o servidor de navegador na sua máquina (porta 5555)
+make start | end | clear | logs   # atalhos do docker compose do Hermes
+make help         # lista todos os alvos
+```
+
+- **Ruff** (`[tool.ruff]` no `pyproject.toml`): linha de 88 colunas, aspas simples e as regras
+  C, F, E, W, B e I (mccabe, pyflakes, pycodestyle, bugbear e isort).
+- **pre-commit** (`.pre-commit-config.yaml`): `check-toml`, `check-yaml`, `end-of-file-fixer`,
+  `trailing-whitespace`, `ruff --fix` e `ruff-format`. Se um hook alterar arquivos, o commit é
+  interrompido: revise com `git diff`, adicione de novo e faça o commit outra vez.
+- **Testes** (`tests/`): cobrem o coletor do agente do Cine São Carlos (`collect.py`).
+- **Versão:** fica em `.bumpversion.cfg`, `pyproject.toml` e neste README; use sempre
+  `make bump_patch|minor|major` (veja [Versionamento](#versionamento)).
 
 ---
 

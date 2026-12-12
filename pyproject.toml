@@ -1,0 +1,68 @@
+[tool.poetry]
+name = "hermes-raspberry-pi"
+version = "1.0.2"
+description = "Self-hosted Hermes Agent on a Raspberry Pi 3B+ (Telegram, local memory, local Chromium browser)"
+authors = ["Thiago Costa"]
+maintainers = ["Thiago Costa"]
+readme = "README.md"
+license = "MIT"
+keywords = ["hermes agent", "raspberry pi", "telegram", "playwright"]
+classifiers = [
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+package-mode = false
+
+# Runtime dependencies of the browser server (browser/browser_server.py). They mirror
+# browser/requirements.txt, which is what scripts/03_browser_setup.sh installs on the Pi
+# (with uv); keep both in sync.
+[tool.poetry.dependencies]
+python = ">=3.10,<4.0"
+fastapi = ">=0.110.0"
+uvicorn = { version = ">=0.29.0", extras = ["standard"] }
+playwright = ">=1.44.0"
+# stealth_async only exists in 1.x (2.x removed it); 1.x imports pkg_resources (setuptools<81)
+playwright-stealth = ">=1.0.6,<2"
+setuptools = "<81"
+
+[tool.poetry.group.dev.dependencies]
+pre-commit = ">=3.8.0"
+ruff = ">=0.8.0"
+pytest = ">=8.3.3"
+pytest-cov = ">=5.0.0"
+
+#REF: https://pre-commit.com/
+#REF: https://stefaniemolin.com/articles/devx/pre-commit/setup-guide/
+#REF: https://medium.com/@pijpijani/smarter-commits-with-git-pre-commit-hooks-9c7bb3f699bf
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "C",  # mccabe rules
+    "F",  # pyflakes rules
+    "E",  # pycodestyle error rules
+    "W",  # pycodestyle warning rules
+    "B",  # flake8-bugbear rules
+    "I",  # isort rules
+]
+ignore = [
+    "C901",  # max-complexity-10
+    "E501",  # line-too-long
+]
+
+[tool.ruff.format]
+indent-style = "space"
+quote-style = "single"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["cron/jobs/cine-sao-carlos"]
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"

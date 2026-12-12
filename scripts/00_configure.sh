@@ -117,21 +117,15 @@ echo
 # ── LLM provider — skippable ──────────────────────────────────
 note "Step 3/4 · LLM provider"
 if prompt_yesno "Configure an LLM provider now? (skip to set it up later)" "y"; then
-  local_provider=""
-  prompt_value "Provider [anthropic/openrouter/both]" local_provider "anthropic"
-  case "$local_provider" in
-    anthropic)
-      prompt_secret "Anthropic API key" ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY" ;;
-    openrouter)
-      prompt_secret "OpenRouter API key" OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
-      prompt_value "OpenRouter model id" OPENROUTER_MODEL "${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}" ;;
-    both)
-      prompt_secret "Anthropic API key" ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
-      prompt_secret "OpenRouter API key" OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
-      prompt_value "OpenRouter model id" OPENROUTER_MODEL "${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}" ;;
-    *)
-      warn "Unknown provider '$local_provider'. Skipping; configure later." ;;
-  esac
+  note "Both keys are asked; press Enter to leave one empty (you need at least one to chat)."
+  prompt_secret "Anthropic API key (console.anthropic.com)" ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
+  prompt_secret "OpenRouter API key (openrouter.ai/keys)" OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
+  if [[ -n "$OPENROUTER_API_KEY" ]]; then
+    prompt_value "OpenRouter model id" OPENROUTER_MODEL "${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}"
+  fi
+  if [[ -z "$ANTHROPIC_API_KEY" && -z "$OPENROUTER_API_KEY" ]]; then
+    warn "No API key entered. Configure a provider later from inside the container."
+  fi
 else
   info "Skipped provider setup. Configure it later from inside the container."
 fi
@@ -140,8 +134,9 @@ echo
 # ── GitHub backup — skippable ─────────────────────────────────
 note "Step 4/4 · Backup to a private GitHub repo (memories, skills, agents)"
 note "GUARDRAIL: pushing to a public repository is blocked. Backup runs every day at 06:00."
-note "Optional. Create an EMPTY PRIVATE repository first (e.g. hermes-data). The installer"
-note "creates an SSH deploy key and asks you to add it to that repo with write access."
+note "Optional. First create an EMPTY PRIVATE repository on GitHub (e.g. hermes-data) and"
+note "enter it below — the installer never creates the repo. It creates an SSH deploy key and can"
+note "add it to your repo for you."
 if prompt_yesno "Back up memories, skills and agents to a private GitHub repo?" "n"; then
   while :; do
     prompt_value "Backup repo (owner/repo or git@github.com:owner/repo.git)" BACKUP_REPO "$BACKUP_REPO"

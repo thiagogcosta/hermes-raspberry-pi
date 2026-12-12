@@ -37,7 +37,21 @@ bash -n scripts/*.sh
 
 # View .env structure
 cat .env.example
+
+# Python tooling (Poetry + Ruff + pre-commit + pytest), configured in pyproject.toml
+make lock       # poetry lock (Poetry 1.8.3)
+make quality    # pip install pre-commit==3.8.0, pre-commit install, pre-commit run --all-files
+make local-start  # browser server on this machine (poetry install --only main + playwright install chromium)
+make start|end|clear|logs  # docker compose up -d / stop hermes / down / logs -f hermes
+make bump_patch|bump_minor|bump_major  # bump2version (installs it first)
+make tests      # pytest --cov=. --cov-fail-under=70 (tests/ cover cron/jobs/cine-sao-carlos/collect.py)
 ```
+
+Python code style is Ruff (88 cols, **single quotes**, rules C,F,E,W,B,I) enforced by
+`.pre-commit-config.yaml` (check-toml/yaml, end-of-file-fixer, trailing-whitespace, ruff,
+ruff-format). Run `ruff check . && ruff format .` (or `make quality`) before committing Python.
+Dependencies live in `pyproject.toml` (Poetry, `package-mode = false`) **and** in
+`browser/requirements.txt` (what `03_browser_setup.sh` installs on the Pi): keep them in sync.
 
 ### On Raspberry Pi (after deployment)
 
@@ -72,7 +86,7 @@ bumpversion patch   # or minor / major (needs a clean git tree, or --allow-dirty
 
 The `Makefile` wraps this: `make bump_patch`, `make bump_minor`, `make bump_major`.
 
-It updates `current_version` in `.bumpversion.cfg` and the version in `README.md` (the
+It updates `current_version` in `.bumpversion.cfg`, `version` in `pyproject.toml` and the version in `README.md` (the
 `**Versão atual:**` line and the version badge), then commits (`[release] bump version: X → Y`)
 and tags `vX.Y.Z`. Preview with `bumpversion --dry-run --verbose patch`.
 
@@ -173,13 +187,14 @@ These files are part of the implementation:
 - **Never push to a public repo.** `scripts/lib/backup_guard.sh` (`backup_guard_check`) asks the unauthenticated GitHub API (404 = private, 200 = public) and **fails closed** (anything else, e.g. offline/rate limit, also refuses). It runs on every `push` and `pull` in `backup_sync.sh`, in `backup_setup.sh`, and again from a `pre-push` hook installed in `~/.hermes-backup/.git/hooks`. Do not add a bypass flag.
 - **Schedule is explicit: memories/, skills/ and agents/ are backed up every day at 06:00 (6 AM, Pi local time)** by `hermes-backup.timer` (`Persistent=true` catches a missed run). There is no interval setting. Besides the timer, a push also runs once at the end of `backup_setup.sh` (first backup), on clean shutdown (`scripts/hermes-stop.sh`, `timeout 60`, never blocks shutdown) and on a manual `./scripts/backup_sync.sh push`; all of them go through the guardrail. If this changes, update the timer, `.env.example`, the script headers and the README "Backup no GitHub" section together.
 - `scripts/backup_sync.sh push|pull|status` — rsyncs `~/.hermes/memories`→`memories/`, `~/.hermes/skills`→`skills/`, `cron/jobs`→`agents/` into a local clone (`~/.hermes-backup`) of a PRIVATE GitHub repo, then commits/pushes (`pull` restores). Auth is a dedicated SSH deploy key `~/.ssh/hermes_backup` (via `GIT_SSH_COMMAND`), so no token lives in `.env` (docker-compose passes the whole `.env` to the container). Never deletes in the repo unless `BACKUP_SYNC_DELETE=1`. Re-execs as the repo owner (with that user's HOME) when run as root (systemd stop hook). `state.db` is deliberately not synced.
+- `scripts/backup_setup.sh` (`github_configure`) — optional automatic deploy-key setup: the backup repo is **always supplied by the user and never created by the installer**. With a one-off token (prompted silently, or `HERMES_GITHUB_TOKEN`; held only in memory, never written to disk/.env) it confirms via the API that the repo exists and is private (refuses a public one; on 404 it asks the user to create it) and registers the deploy key with `read_only:false`. Falls back to the manual instructions. Keep the token out of `.env` (docker-compose passes `.env` to the container) and out of `ps` (curl reads the header via `-K -`).
 - `scripts/backup_setup.sh` — install step (runs after `02_hermes_init.sh`, before Hermes starts): installs git/rsync, creates the deploy key and prints the public key (interactive wait until the user adds it with write access), **refuses a public repo** (unauthenticated GitHub API check), clones, restores when there are no local memories, installs the timer. Normalises `owner/repo`/https to `git@github.com:owner/repo.git`. Never fails the install.
 - `config/hermes-backup.service` / `.timer` — systemd units (`{{REPO_DIR}}`, `{{USER}}` substituted); the timer is `OnCalendar=*-*-* 06:00:00`, `Persistent=true`; `scripts/hermes-stop.sh` also pushes on shutdown.
 - `.env` keys: `BACKUP_REPO`, `BACKUP_BRANCH`, `BACKUP_SYNC_DELETE` (step 4/4 of `00_configure.sh`).
 
 ### Browser Server
 - `browser/browser_server.py` — FastAPI server with Playwright endpoints (`/search`, `/fetch`, `/health`)
-- `browser/requirements.txt` — Python dependencies (fastapi, uvicorn, playwright, playwright-stealth)
+- `browser/requirements.txt` — Python dependencies (fastapi, uvicorn, playwright, `playwright-stealth>=1.0.6,<2` (2.x dropped `stealth_async`) and `setuptools<81` (stealth 1.x imports `pkg_resources`))
 - `browser/browser.service` — systemd unit for the browser service
 
 ### Installation Scripts
@@ -192,6 +207,8 @@ These files are part of the implementation:
 - `scripts/03_browser_setup.sh` — Uses uv to install Python deps, Playwright chromium, starts service
 - `scripts/04_hermes_start.sh` — Pulls and starts Hermes Docker container; installs systemd auto-start
 - `cron/jobs/<name>/` — scheduled agents: `job.env` (bash syntax: ENABLED, NAME, SCHEDULE, TIMEZONE, DELIVER, MODE, SCRIPT) and `prompt.md`; see `cron/README.md`. Keep `.env`-style values quoted: they are `source`d
+- `cron/jobs/cine-sao-carlos/` — enabled agent, daily 12:00 America/Sao_Paulo. `collect.py` (stdlib only, runs first) calls the browser server's `POST /dom` (rendered HTML; `wait_for=.movie-name`), finds `p.title-cartaz` "Filmes em cartaz", reads `.movie-name` in the sibling block below (NOT the carousel above it, which has a different list) and prints `DATA:`/`FILMES:`; on failure prints `ERRO: …`. `prompt.md` tells the agent to append a dated section to the user-created Notion page "Filmes do Cine São Carlos" (never create the page, never touch past days, no duplicate day). `python3 collect.py <saved-dom.html>` parses a local file for testing. If the site layout changes, fix the selectors in `collect.py`.
+- `browser/browser_server.py` uses the **async** Playwright API (the sync API cannot start inside uvicorn's asyncio loop) and all endpoints are `async def`. It also serves `POST /dom` (rendered HTML; optional `wait_for` selector waited with `state="attached"`, and `stealth`, **off by default** because stealth makes csingresso.com.br render an empty page); documented in `config/skill-browser.md`.
 - `scripts/cron_jobs.sh` — Registers `cron/jobs/*` with `hermes cron` (scripts are copied to `~/.hermes/scripts`, the only place Hermes runs them from)
 - `scripts/05_security_check.sh` — Read-only post-install security review; suggests fixes, makes no changes
 - `scripts/hermes-stop.sh` — Stops the Hermes container gracefully

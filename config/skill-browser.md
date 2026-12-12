@@ -16,6 +16,12 @@ This skill teaches Hermes how to use the local browser server for web search and
 - **Body**: `{"url": "https://example.com"}`
 - **Returns**: `{"content": "extracted text content", "title": "page title"}`
 
+### DOM (rendered HTML)
+- **Endpoint**: `POST /dom`
+- **Body**: `{"url": "https://example.com", "wait_for": ".css-selector", "timeout_ms": 45000, "stealth": false}` (`wait_for`, `timeout_ms` and `stealth` optional; stealth is off by default because it breaks some Angular/React sites, turn it on only if a site blocks plain headless browsers)
+- **Returns**: `{"title": "page title", "html": "<full rendered DOM>"}`
+- Use it for client-rendered sites (Angular/React) whose raw HTML is an empty shell, or when you need the page structure (classes, siblings) and not only the text.
+
 ### Health
 - **Endpoint**: `GET /health`
 - **Returns**: `{"status": "healthy"}` or service error
