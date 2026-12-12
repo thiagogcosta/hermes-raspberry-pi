@@ -61,6 +61,24 @@ docker compose restart hermes
 docker compose pull && docker compose up -d
 ```
 
+## Versioning
+
+The project version is managed with `bumpversion` (bump2version) via `.bumpversion.cfg`
+(starts at `0.1.0`). Never edit the version by hand: run
+
+```bash
+bumpversion patch   # or minor / major (needs a clean git tree, or --allow-dirty)
+```
+
+The `Makefile` wraps this: `make bump_patch`, `make bump_minor`, `make bump_major`.
+
+It updates `current_version` in `.bumpversion.cfg` and the version in `README.md` (the
+`**Versão atual:**` line and the version badge), then commits (`[release] bump version: X → Y`)
+and tags `vX.Y.Z`. Preview with `bumpversion --dry-run --verbose patch`.
+
+`README.md` is written in Brazilian Portuguese (pt-BR); keep it that way when editing. Its
+TOC and badge anchors point at the Portuguese headings, so update them if a heading changes.
+
 ## Installation Flow
 
 `install.sh` is an interactive entrypoint with two modes:
@@ -132,6 +150,10 @@ These files are part of the implementation:
 - `config/notion-mcp.yaml.template` — Notion MCP server block (`{{NOTION_TOKEN}}` substituted; appended by `02` only when a token is set)
 - `config/skill-notion.md` — Skill teaching Hermes how to use the Notion tools
 - `config/hermes.service` — systemd unit for the Hermes container (boot start, graceful stop)
+
+### Versioning
+- `.bumpversion.cfg` — bumpversion config: `current_version`, commit/tag settings, and the `README.md` version line + badge to rewrite
+- `Makefile` — `bump_patch`, `bump_minor`, `bump_major` targets wrapping `bumpversion`
 
 ### Browser Server
 - `browser/browser_server.py` — FastAPI server with Playwright endpoints (`/search`, `/fetch`, `/health`)

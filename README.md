@@ -2,12 +2,14 @@
 
 > Baseado no [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) de PapaDanielVi.
 
+**Versão atual:** 0.1.0
+
 **Hermes Agent auto-hospedado em um Raspberry Pi 3B+: um assistente de IA com o qual você
 conversa pelo Telegram, com memória local e um navegador Chromium local para pesquisa na
 web — sem APIs de busca de terceiros, e sua memória nunca sai do Pi. Apenas os prompts
 vão para o provedor de LLM que você escolher.**
 
-[![Plataforma: Raspberry Pi 3B+](https://img.shields.io/badge/Plataforma-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#passo-a-passo-da-instalação) [![SO: Raspberry Pi OS 64 bits](https://img.shields.io/badge/SO-Raspberry%20Pi%20OS%20(64%20bits)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--gravar-o-raspberry-pi-os-64-bits) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#passo-a-passo-da-instalação) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#integração-com-o-notion) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: instalador](https://img.shields.io/badge/Bash-instalador-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Código: MIT](https://img.shields.io/badge/Código-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![Versão: 0.1.0](https://img.shields.io/badge/Vers%C3%A3o-0.1.0-blue?style=flat-square)](#como-citar) [![Plataforma: Raspberry Pi 3B+](https://img.shields.io/badge/Plataforma-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#passo-a-passo-da-instalação) [![SO: Raspberry Pi OS 64 bits](https://img.shields.io/badge/SO-Raspberry%20Pi%20OS%20(64%20bits)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--gravar-o-raspberry-pi-os-64-bits) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#passo-a-passo-da-instalação) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#integração-com-o-notion) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: instalador](https://img.shields.io/badge/Bash-instalador-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Código: MIT](https://img.shields.io/badge/Código-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 - Gateway do Telegram (lista de permissão para dois usuários)
 - Integração opcional com o Notion (leia/escreva suas páginas e bancos de dados pelo Telegram)
@@ -40,6 +42,7 @@ quedas de energia.
 - [Atualizando o Hermes](#atualizando-o-hermes)
 - [Resiliência a reinicializações e quedas de energia](#resiliência-a-reinicializações-e-quedas-de-energia)
 - [Logs](#logs)
+- [Versionamento](#versionamento)
 - [Licença](#licença)
 - [Como citar](#como-citar)
 - [Contribuindo](#contribuindo)
@@ -79,6 +82,8 @@ hermes-raspberry-pi/
 ├── install.sh                   ← execute uma vez em um Pi novo
 ├── .env.example                 ← copie para .env e preencha os segredos
 ├── docker-compose.yml
+├── Makefile                     ← atalhos: make bump_patch / bump_minor / bump_major
+├── .bumpversion.cfg             ← configuração do bumpversion (versão atual do projeto)
 ├── config/
 │   ├── config.yaml.template     ← copiado para ~/.hermes/config.yaml
 │   ├── notion-mcp.yaml.template ← bloco MCP do Notion, adicionado só quando NOTION_TOKEN está definido
@@ -420,6 +425,26 @@ docker compose logs -f hermes             # Gateway do Hermes
 journalctl -u hermes-browser -f           # Servidor de navegador
 docker exec -it hermes hermes cron list   # agentes agendados e o status da última execução
 ```
+
+---
+
+## Versionamento
+
+A versão do projeto é gerenciada com o [bumpversion](https://github.com/c4urself/bump2version)
+(`.bumpversion.cfg`) e a versão atual aparece no topo deste README (linha e badge). Não
+edite a versão manualmente: use os atalhos do `Makefile`.
+
+```bash
+pip install bump2version   # uma vez
+
+make bump_patch            # 0.1.0 -> 0.1.1  (correções)
+make bump_minor            # 0.1.0 -> 0.2.0  (novas funcionalidades)
+make bump_major            # 0.1.0 -> 1.0.0  (mudanças incompatíveis)
+```
+
+Cada comando atualiza `.bumpversion.cfg` e este README, cria o commit
+`[release] bump version: X → Y` e a tag `vX.Y.Z`. A árvore git precisa estar limpa
+(sem alterações pendentes). Para só simular: `bumpversion --dry-run --verbose patch`.
 
 ---
 
