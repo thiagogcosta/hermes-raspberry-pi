@@ -1,199 +1,201 @@
 # hermes-raspberry-pi
 
-> Based on [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) by PapaDanielVi.
+> Baseado no [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) de PapaDanielVi.
 
-**Self-hosted Hermes Agent on a Raspberry Pi 3B+: an AI assistant you chat with on
-Telegram, with local memory and a local Chromium browser for web search — no
-third-party search APIs, and your memory never leaves the Pi. Only the prompts go to
-the LLM provider you choose.**
+**Hermes Agent auto-hospedado em um Raspberry Pi 3B+: um assistente de IA com o qual você
+conversa pelo Telegram, com memória local e um navegador Chromium local para pesquisa na
+web — sem APIs de busca de terceiros, e sua memória nunca sai do Pi. Apenas os prompts
+vão para o provedor de LLM que você escolher.**
 
-[![Platform: Raspberry Pi 3B+](https://img.shields.io/badge/Platform-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#step-by-step-setup) [![OS: Raspberry Pi OS 64-bit](https://img.shields.io/badge/OS-Raspberry%20Pi%20OS%20(64--bit)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--flash-raspberry-pi-os-64-bit) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#step-by-step-setup) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#notion-integration) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: installer](https://img.shields.io/badge/Bash-installer-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Code: MIT](https://img.shields.io/badge/Code-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![Plataforma: Raspberry Pi 3B+](https://img.shields.io/badge/Plataforma-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#passo-a-passo-da-instalação) [![SO: Raspberry Pi OS 64 bits](https://img.shields.io/badge/SO-Raspberry%20Pi%20OS%20(64%20bits)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--gravar-o-raspberry-pi-os-64-bits) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#passo-a-passo-da-instalação) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#integração-com-o-notion) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: instalador](https://img.shields.io/badge/Bash-instalador-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Código: MIT](https://img.shields.io/badge/Código-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
-- Telegram gateway (two-user allowlist)
-- Optional Notion integration (read/write your pages and databases from Telegram)
-- Local memory and skills stored on the Pi
-- Local Chromium browser for web search (no third-party APIs)
-- LLM through OpenRouter (default: Liquid AI LFM3-1.7B, free tier) or Anthropic
-- Scheduled agents: drop a folder in `cron/jobs/` and Hermes runs it on a timer and sends the
-  result to Telegram
+- Gateway do Telegram (lista de permissão para dois usuários)
+- Integração opcional com o Notion (leia/escreva suas páginas e bancos de dados pelo Telegram)
+- Memória e skills armazenadas localmente no Pi
+- Navegador Chromium local para pesquisa na web (sem APIs de terceiros)
+- LLM via OpenRouter (padrão: Liquid AI LFM3-1.7B, plano gratuito) ou Anthropic
+- Agentes agendados: coloque uma pasta em `cron/jobs/` e o Hermes a executa em um
+  horário definido e envia o resultado para o Telegram
 
-**Target hardware and OS:** Raspberry Pi 3B+ (1 GB RAM) running **Raspberry Pi OS
-(64-bit)**, the operating system this project was built and tested on. The 32-bit
-Raspberry Pi OS will not work (the Hermes image and Playwright Chromium are 64-bit only).
-Newer boards with more RAM (Pi 4/5) will perform better.
+**Hardware e SO alvo:** Raspberry Pi 3B+ (1 GB de RAM) rodando **Raspberry Pi OS
+(64 bits)**, o sistema operacional em que este projeto foi construído e testado. O
+Raspberry Pi OS de 32 bits não funciona (a imagem do Hermes e o Chromium do Playwright
+são apenas 64 bits). Placas mais novas com mais RAM (Pi 4/5) terão desempenho melhor.
 
-The installer prompts for everything it needs and can run in two ways: directly on
-the Pi (local), or from your laptop over SSH (remote). It only needs outbound
-internet, no inbound ports. Hermes auto-starts on boot and survives power-offs.
+O instalador pergunta tudo o que precisa e pode rodar de duas formas: diretamente no
+Pi (local) ou do seu notebook via SSH (remoto). Ele só precisa de acesso de saída à
+internet, sem portas de entrada. O Hermes inicia automaticamente no boot e sobrevive a
+quedas de energia.
 
-## Contents
+## Sumário
 
-- [Architecture](#architecture)
-- [Repository structure](#repository-structure)
-- [Accessing the Raspberry Pi via SSH](#accessing-the-raspberry-pi-via-ssh)
-- [Step-by-step setup](#step-by-step-setup)
-- [Notion integration](#notion-integration)
-- [Scheduled agents (cron)](#scheduled-agents-cron)
-- [Security review](#security-review)
-- [Memory and shutdown](#memory-and-shutdown)
-- [Updating Hermes](#updating-hermes)
-- [Reboot and power-off resilience](#reboot-and-power-off-resilience)
+- [Arquitetura](#arquitetura)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Acessando o Raspberry Pi via SSH](#acessando-o-raspberry-pi-via-ssh)
+- [Passo a passo da instalação](#passo-a-passo-da-instalação)
+- [Integração com o Notion](#integração-com-o-notion)
+- [Agentes agendados (cron)](#agentes-agendados-cron)
+- [Revisão de segurança](#revisão-de-segurança)
+- [Memória e desligamento](#memória-e-desligamento)
+- [Atualizando o Hermes](#atualizando-o-hermes)
+- [Resiliência a reinicializações e quedas de energia](#resiliência-a-reinicializações-e-quedas-de-energia)
 - [Logs](#logs)
-- [License](#license)
-- [How to cite](#how-to-cite)
-- [Contributing](#contributing)
+- [Licença](#licença)
+- [Como citar](#como-citar)
+- [Contribuindo](#contribuindo)
 
 ---
 
-## Architecture
+## Arquitetura
 
 ```
-Telegram ──► Hermes Gateway (Docker) ──► LLM API (Anthropic / OpenRouter)
-   (text)        │                           │
-                 ├── ~/.hermes/state.db       ├── Browser Server (localhost:5555)
-                 │   (SQLite, per-session)    │   Playwright + Chromium + Xvfb
+Telegram ──► Hermes Gateway (Docker) ──► API do LLM (Anthropic / OpenRouter)
+  (texto)        │                           │
+                 ├── ~/.hermes/state.db       ├── Servidor de navegador (localhost:5555)
+                 │   (SQLite, por sessão)     │   Playwright + Chromium + Xvfb
                  │                           │
-                 ├── ~/.hermes/memories       └── DuckDuckGo / direct fetch
-                 │   (local, on-device only)
+                 ├── ~/.hermes/memories       └── DuckDuckGo / busca direta
+                 │   (local, só no dispositivo)
                  │
-                 ├── Notion MCP server (optional) ──► Notion API
+                 ├── Servidor MCP do Notion (opcional) ──► API do Notion
                  │
-                 └── Scheduled agents (hermes cron, jobs in cron/jobs/) ──► Telegram
+                 └── Agentes agendados (hermes cron, jobs em cron/jobs/) ──► Telegram
 ```
 
-Two separate processes run alongside each other:
-1. **Hermes** in Docker (`docker-compose up -d`)
-2. **Browser server** as a systemd service (`browser_server.py` on port 5555)
+Dois processos separados rodam lado a lado:
+1. **Hermes** no Docker (`docker-compose up -d`)
+2. **Servidor de navegador** como serviço systemd (`browser_server.py` na porta 5555)
 
-Hermes calls the browser server via its built-in `http_request` tool, guided by a
-skill file that teaches it the API contract.
+O Hermes chama o servidor de navegador pela ferramenta embutida `http_request`,
+guiado por um arquivo de skill que ensina o contrato da API.
 
 ---
 
-## Repository structure
+## Estrutura do repositório
 
 ```
 hermes-raspberry-pi/
 ├── README.md
-├── install.sh                   ← run this once on a fresh Pi
-├── .env.example                 ← copy to .env and fill in secrets
+├── install.sh                   ← execute uma vez em um Pi novo
+├── .env.example                 ← copie para .env e preencha os segredos
 ├── docker-compose.yml
 ├── config/
-│   ├── config.yaml.template     ← copied to ~/.hermes/config.yaml
-│   ├── notion-mcp.yaml.template ← Notion MCP block, added only when NOTION_TOKEN is set
-│   ├── skill-notion.md          ← copied to ~/.hermes/skills/ when Notion is configured
-│   ├── skill-browser.md         ← copied to ~/.hermes/skills/
-│   └── hermes.service           ← systemd unit (optional, for auto start/stop)
+│   ├── config.yaml.template     ← copiado para ~/.hermes/config.yaml
+│   ├── notion-mcp.yaml.template ← bloco MCP do Notion, adicionado só quando NOTION_TOKEN está definido
+│   ├── skill-notion.md          ← copiado para ~/.hermes/skills/ quando o Notion está configurado
+│   ├── skill-browser.md         ← copiado para ~/.hermes/skills/
+│   └── hermes.service           ← unidade systemd (opcional, para iniciar/parar automaticamente)
 ├── browser/
-│   ├── browser_server.py        ← FastAPI + Playwright search/fetch server
+│   ├── browser_server.py        ← servidor FastAPI + Playwright de busca/fetch
 │   ├── requirements.txt
-│   └── browser.service          ← systemd unit file template
+│   └── browser.service          ← modelo de unidade systemd
 └── cron/
-    ├── README.md                ← how scheduled agents work
-    └── jobs/<job-name>/         ← one folder per scheduled agent (job.env + prompt.md)
+    ├── README.md                ← como funcionam os agentes agendados
+    └── jobs/<nome-do-job>/      ← uma pasta por agente agendado (job.env + prompt.md)
 scripts/
-├── 01_system_deps.sh            ← System packages install
-├── 02_hermes_init.sh            ← Hermes home init
-├── 03_browser_setup.sh          ← Browser service setup
-├── 04_hermes_start.sh           ← Docker start + systemd auto-start
-├── cron_jobs.sh                 ← Registers cron/jobs/* as Hermes scheduled tasks
-├── 05_security_check.sh         ← Read-only security review (suggestions only)
-└── hermes-stop.sh               ← Graceful shutdown
+├── 01_system_deps.sh            ← Instala pacotes do sistema
+├── 02_hermes_init.sh            ← Inicializa o diretório do Hermes
+├── 03_browser_setup.sh          ← Configura o serviço de navegador
+├── 04_hermes_start.sh           ← Inicia o Docker + auto-início via systemd
+├── cron_jobs.sh                 ← Registra cron/jobs/* como tarefas agendadas do Hermes
+├── 05_security_check.sh         ← Revisão de segurança somente leitura (apenas sugestões)
+└── hermes-stop.sh               ← Desligamento gracioso
 ```
 
 ---
 
-## Accessing the Raspberry Pi via SSH
+## Acessando o Raspberry Pi via SSH
 
-SSH lets you control the Pi from your computer — no monitor or keyboard needed.
-You use it for the remote install mode and for day-to-day management of the bot.
+O SSH permite controlar o Pi a partir do seu computador — sem monitor nem teclado.
+Você o usa no modo de instalação remota e no gerenciamento do dia a dia do bot.
 
-### 1  Enable SSH
+### 1  Habilitar o SSH
 
-The easiest way is during the flash, in the **Raspberry Pi Imager**: after choosing
-the OS and the SD card, open the customization screen (gear icon / "Edit settings"),
-enable **SSH** and set your username and password.
+O jeito mais fácil é durante a gravação, no **Raspberry Pi Imager**: depois de escolher
+o SO e o cartão SD, abra a tela de personalização (ícone de engrenagem / "Editar
+configurações"), habilite o **SSH** e defina seu usuário e senha.
 
-If the Pi is already running, enable it there instead:
+Se o Pi já estiver rodando, habilite por lá:
 
 ```bash
 sudo systemctl enable --now ssh
 ```
 
-### 2  Find the Pi's IP address
+### 2  Descobrir o endereço IP do Pi
 
-With the Pi connected to your network (Ethernet or Wi-Fi), pick one:
+Com o Pi conectado à sua rede (Ethernet ou Wi-Fi), escolha uma opção:
 
-- On the Pi itself: `hostname -I`
-- From your computer, via mDNS (works out of the box on Raspberry Pi OS):
-  `ping raspberrypi.local` — or the hostname you set in the Imager
-- In your router's admin page, look at the connected devices list.
+- No próprio Pi: `hostname -I`
+- Do seu computador, via mDNS (funciona de fábrica no Raspberry Pi OS):
+  `ping raspberrypi.local` — ou o hostname que você definiu no Imager
+- Na página de administração do roteador, na lista de dispositivos conectados.
 
-### 3  Connect
+### 3  Conectar
 
-From your computer (Linux, macOS, or Windows PowerShell):
-
-```bash
-ssh <user>@<ip-address>        # e.g. ssh thiago@192.168.1.50
-# or, via mDNS:
-ssh <user>@raspberrypi.local
-```
-
-On the first connection, accept the host key fingerprint (`yes`) and enter the
-password you set in the Imager.
-
-### 4  Optional: key-based login
-
-Skip the password prompt on every connection:
+Do seu computador (Linux, macOS ou Windows PowerShell):
 
 ```bash
-ssh-copy-id <user>@<ip-address>
+ssh <usuario>@<endereco-ip>        # ex.: ssh thiago@192.168.1.50
+# ou, via mDNS:
+ssh <usuario>@raspberrypi.local
 ```
 
-(On Windows, copy the contents of `%USERPROFILE%\.ssh\id_ed25519.pub` into the Pi's
-`~/.ssh/authorized_keys` by hand.) After this, password login can be disabled
-entirely — the [Security review](#security-review) step suggests exactly how.
+Na primeira conexão, aceite a impressão digital da chave do host (`yes`) e digite a
+senha que você definiu no Imager.
+
+### 4  Opcional: login por chave
+
+Evite digitar a senha a cada conexão:
+
+```bash
+ssh-copy-id <usuario>@<endereco-ip>
+```
+
+(No Windows, copie o conteúdo de `%USERPROFILE%\.ssh\id_ed25519.pub` para o
+`~/.ssh/authorized_keys` do Pi manualmente.) Depois disso, o login por senha pode ser
+desabilitado por completo — a etapa de [Revisão de segurança](#revisão-de-segurança)
+sugere exatamente como.
 
 ---
 
-## Step-by-step setup
+## Passo a passo da instalação
 
-### 1  Flash Raspberry Pi OS (64-bit)
+### 1  Gravar o Raspberry Pi OS (64 bits)
 
-This project uses **Raspberry Pi OS (64-bit)**. In the Raspberry Pi Imager choose
-*Raspberry Pi OS (other)* → **Raspberry Pi OS Lite (64-bit)** (no desktop environment
-needed) and enable SSH during the flash. Confirm it after the first boot:
+Este projeto usa o **Raspberry Pi OS (64 bits)**. No Raspberry Pi Imager, escolha
+*Raspberry Pi OS (other)* → **Raspberry Pi OS Lite (64-bit)** (sem ambiente gráfico) e
+habilite o SSH durante a gravação. Confirme após o primeiro boot:
 
 ```bash
-uname -m                            # must print aarch64
+uname -m                            # deve imprimir aarch64
 cat /etc/os-release                 # Raspberry Pi OS / Debian GNU/Linux
 ```
 
 ```bash
-# After first login, expand filesystem and update
+# Após o primeiro login, expanda o sistema de arquivos e atualize
 sudo raspi-config --expand-rootfs
 sudo apt update && sudo apt full-upgrade -y
 sudo reboot
 ```
 
-### 2  Get the repo
+### 2  Obter o repositório
 
-Clone it wherever you plan to run the installer from (the Pi for local install, or
-your laptop for remote install):
+Clone onde você pretende executar o instalador (no Pi para instalação local, ou no
+seu notebook para instalação remota):
 
 ```bash
 git clone https://github.com/thiagogcosta/hermes-raspberry-pi.git
 cd hermes-raspberry-pi
 ```
 
-### 3  Run the installer
+### 3  Executar o instalador
 
 ```bash
 chmod +x install.sh
 ./install.sh
 ```
 
-It first asks where to install:
+Ele primeiro pergunta onde instalar:
 
 ```
 Where is Hermes being installed?
@@ -201,162 +203,169 @@ Where is Hermes being installed?
   2) A remote Pi over SSH (I'll ask for IP/port/user)
 ```
 
-Then it prompts for everything it needs and writes `.env` for you: the Telegram bot
-token and allowed user IDs, the Notion token (optional), then the LLM provider (Anthropic, OpenRouter or both) and,
-for OpenRouter, the model id (see [Choosing the LLM model](#choosing-the-llm-model)).
-The Telegram channel, Notion and the LLM provider are all **skippable**: press skip and
-configure them later from inside the container (see below).
+Em seguida, pergunta tudo o que precisa e escreve o `.env` para você: o token do bot do
+Telegram e os IDs de usuários permitidos, o token do Notion (opcional), depois o provedor
+de LLM (Anthropic, OpenRouter ou ambos) e, para o OpenRouter, o id do modelo (veja
+[Escolhendo o modelo de LLM](#escolhendo-o-modelo-de-llm)).
+O canal do Telegram, o Notion e o provedor de LLM são todos **opcionais**: pule e
+configure depois de dentro do contêiner (veja abaixo).
 
-**Remote mode** collects the same config on your laptop, then copies the repo and
-`.env` to the Pi over SSH and runs the local installer there. Nothing listens for
-inbound connections on the Pi. See [Accessing the Raspberry Pi via
-SSH](#accessing-the-raspberry-pi-via-ssh) if you have not set up SSH yet.
+O **modo remoto** coleta a mesma configuração no seu notebook, depois copia o
+repositório e o `.env` para o Pi via SSH e executa o instalador local lá. Nada fica
+escutando conexões de entrada no Pi. Veja [Acessando o Raspberry Pi via
+SSH](#acessando-o-raspberry-pi-via-ssh) se você ainda não configurou o SSH.
 
-Under the hood the local install runs:
-- `scripts/00_preflight.sh`   — checks Raspberry Pi OS 64-bit (aarch64 + apt), picks a memory limit for the board
-- `scripts/00_configure.sh`   — interactive prompts, writes `.env`
+Por baixo dos panos, a instalação local executa:
+
+- `scripts/00_preflight.sh`   — verifica Raspberry Pi OS 64 bits (aarch64 + apt), define um limite de memória para a placa
+- `scripts/00_configure.sh`   — perguntas interativas, escreve o `.env`
 - `scripts/01_system_deps.sh` — Docker, Python, uv, Chromium, Xvfb, git
-- `scripts/02_hermes_init.sh` — creates `~/.hermes`, writes `config.yaml`
-- `scripts/03_browser_setup.sh` — Playwright + Chromium, starts the browser service
-- `scripts/04_hermes_start.sh` — pulls the image, starts Hermes, enables the
-  systemd service for boot/shutdown
-- `scripts/cron_jobs.sh` — registers the agents in `cron/jobs/` as Hermes scheduled tasks
-  (nothing runs until you enable one)
-- `scripts/05_security_check.sh` — read-only security review of the Pi; prints findings
-  and suggested fixes, changes nothing
+- `scripts/02_hermes_init.sh` — cria `~/.hermes`, escreve o `config.yaml`
+- `scripts/03_browser_setup.sh` — Playwright + Chromium, inicia o serviço de navegador
+- `scripts/04_hermes_start.sh` — baixa a imagem, inicia o Hermes, habilita o serviço
+  systemd para boot/desligamento
+- `scripts/cron_jobs.sh` — registra os agentes de `cron/jobs/` como tarefas agendadas do Hermes
+  (nada roda até você habilitar um)
+- `scripts/05_security_check.sh` — revisão de segurança somente leitura do Pi; imprime
+  os achados e correções sugeridas, não altera nada
 
-### 4  Finish configuration (if you skipped any)
+### 4  Finalizar a configuração (se você pulou alguma etapa)
 
-If you skipped the Telegram channel or the LLM provider, set them directly inside the
-running container, then restart:
+Se você pulou o canal do Telegram ou o provedor de LLM, configure-os diretamente dentro
+do contêiner em execução e depois reinicie:
 
 ```bash
-docker exec -it hermes hermes config    # configure provider / channel
-docker exec -it hermes bash             # plain shell fallback
+docker exec -it hermes hermes config    # configura provedor / canal
+docker exec -it hermes bash             # shell simples como alternativa
 docker compose restart hermes
 ```
 
-You can also just re-run `./install.sh` to add the values to `.env`.
+Você também pode simplesmente executar `./install.sh` de novo para adicionar os valores ao `.env`.
 
-#### Choosing the LLM model
+#### Escolhendo o modelo de LLM
 
-With OpenRouter, the model is `OPENROUTER_MODEL` in `.env`. The default is
-`liquid/lfm-3-1.7b:free`, Liquid AI's 1.7B-parameter model (256K context, built for agents
-and tool calling), which costs nothing. It runs on OpenRouter's servers, not on the Pi. Read these
-before keeping it:
+Com o OpenRouter, o modelo é o `OPENROUTER_MODEL` no `.env`. O padrão é
+`liquid/lfm-3-1.7b:free`, o modelo de 1,7 bilhão de parâmetros da Liquid AI (contexto de 256K,
+feito para agentes e chamada de ferramentas), que não custa nada. Ele roda nos servidores
+do OpenRouter, não no Pi. Leia isto antes de mantê-lo:
 
-- The free variant's OpenRouter page says prompts and outputs may be retained and used to
-  train Liquid models. The paid `liquid/lfm-3-1.7b` is about $0.08 in / $0.20 out per million
-  tokens.
-- A 1.7B model is small for an agent with tools and a browser; if answers are weak, try a
-  larger model. Any id from [openrouter.ai/models](https://openrouter.ai/models) works.
-- Free endpoints are rate limited and their availability varies.
+- A página da variante gratuita no OpenRouter diz que prompts e saídas podem ser retidos
+  e usados para treinar modelos da Liquid. O `liquid/lfm-3-1.7b` pago custa cerca de
+  US$ 0,08 de entrada / US$ 0,20 de saída por milhão de tokens.
+- Um modelo de 1,7B é pequeno para um agente com ferramentas e navegador; se as
+  respostas forem fracas, experimente um modelo maior. Qualquer id de
+  [openrouter.ai/models](https://openrouter.ai/models) funciona.
+- Endpoints gratuitos têm limite de requisições e a disponibilidade varia.
 
-To change it on an installed Pi, edit `OPENROUTER_MODEL` in `.env`, then:
+Para trocá-lo em um Pi já instalado, edite `OPENROUTER_MODEL` no `.env` e então:
 
 ```bash
-./scripts/02_hermes_init.sh        # regenerates ~/.hermes/config.yaml (the old one is kept as .bak)
+./scripts/02_hermes_init.sh        # regenera ~/.hermes/config.yaml (o antigo é mantido como .bak)
 docker compose restart hermes
 ```
 
-### 5  Test
+### 5  Testar
 
-Have each allowed user send `/start` to the bot. They should receive a greeting.
-Ask the agent to "search for today's news about Raspberry Pi" to verify the browser
-tool is working. If Notion is configured, ask it to "list my Notion pages" (see below).
-
----
-
-## Telegram setup
-
-1. In Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot` and copy the
-   **bot token** it gives you.
-2. Talk to [@userinfobot](https://t.me/userinfobot) to get the numeric **user ID** of each
-   person who may use the bot (up to two, comma-separated, no spaces).
-3. Give both to the installer (`TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_USERS` in `.env`),
-   or set them later and re-run `./install.sh`, then `docker compose restart hermes`.
-
-Only the allowed user IDs get answers; everyone else is ignored. Scheduled agents deliver to
-the first allowed user by default (`DELIVER="telegram"`), or to any chat with
-`telegram:<chat_id>`.
+Peça para cada usuário permitido enviar `/start` ao bot. Todos devem receber uma
+saudação. Peça ao agente para "pesquisar as notícias de hoje sobre Raspberry Pi" para
+verificar se a ferramenta de navegador está funcionando. Se o Notion estiver
+configurado, peça para ele "listar minhas páginas do Notion" (veja abaixo).
 
 ---
 
-## Notion integration
+## Configuração do Telegram
 
-Hermes talks to Notion through the official Notion MCP server (`@notionhq/notion-mcp-server`),
-started by Hermes itself from `config.yaml` (`mcp_servers.notion`). Once connected you can
-chat on Telegram: "save this to my Notion inbox", "what is due today in Tasks?", and scheduled
-agents can read or write Notion and send the result to Telegram.
+1. No Telegram, converse com o [@BotFather](https://t.me/BotFather), envie `/newbot` e copie o
+   **token do bot** que ele fornecer.
+2. Converse com o [@userinfobot](https://t.me/userinfobot) para obter o **ID numérico** de cada
+   pessoa que poderá usar o bot (até duas, separadas por vírgula, sem espaços).
+3. Informe ambos ao instalador (`TELEGRAM_BOT_TOKEN` e `TELEGRAM_ALLOWED_USERS` no `.env`),
+   ou defina-os depois e execute `./install.sh` de novo, e então `docker compose restart hermes`.
 
-1. Create an **internal integration** at
-   [notion.so/profile/integrations](https://www.notion.so/profile/integrations) and copy its
-   token (`ntn_…` or `secret_…`).
-2. In Notion, open each page or database Hermes should use → **⋯ → Connections** → add your
-   integration. The integration only sees what you share with it.
-3. Give the token to the installer (it asks in step 2/3), or put it in `.env` and apply it:
+Somente os IDs permitidos recebem respostas; todos os outros são ignorados. Os agentes
+agendados entregam ao primeiro usuário permitido por padrão (`DELIVER="telegram"`), ou a
+qualquer chat com `telegram:<chat_id>`.
+
+---
+
+## Integração com o Notion
+
+O Hermes conversa com o Notion pelo servidor MCP oficial do Notion (`@notionhq/notion-mcp-server`),
+iniciado pelo próprio Hermes a partir do `config.yaml` (`mcp_servers.notion`). Depois de
+conectado, você pode conversar no Telegram: "salve isto na minha caixa de entrada do Notion",
+"o que vence hoje em Tarefas?", e os agentes agendados podem ler ou escrever no Notion e
+enviar o resultado ao Telegram.
+
+1. Crie uma **integração interna** em
+   [notion.so/profile/integrations](https://www.notion.so/profile/integrations) e copie o
+   token (`ntn_…` ou `secret_…`).
+2. No Notion, abra cada página ou banco de dados que o Hermes deve usar → **⋯ → Conexões**
+   → adicione sua integração. A integração só enxerga o que for compartilhado com ela.
+3. Informe o token ao instalador (ele pergunta na etapa 2/3) ou coloque-o no `.env` e aplique:
 
 ```bash
-echo 'NOTION_TOKEN=ntn_xxx' >> .env      # or edit the existing empty NOTION_TOKEN= line
-./scripts/02_hermes_init.sh              # adds the notion MCP block to ~/.hermes/config.yaml
+echo 'NOTION_TOKEN=ntn_xxx' >> .env      # ou edite a linha NOTION_TOKEN= vazia existente
+./scripts/02_hermes_init.sh              # adiciona o bloco MCP do notion ao ~/.hermes/config.yaml
 docker compose up -d --force-recreate hermes
 ```
 
-4. Test from Telegram: "search my Notion for <page title>". If the tools do not show up, send
-   `/reload-mcp` to the bot and check `docker compose logs -f hermes`.
+4. Teste pelo Telegram: "pesquise no meu Notion por <título da página>". Se as ferramentas
+   não aparecerem, envie `/reload-mcp` ao bot e verifique `docker compose logs -f hermes`.
 
-Notes: the MCP server is started with `npx`, so the Hermes container needs Node.js; if the
-logs say `npx` is missing, use a Hermes image that ships Node or run the server elsewhere and
-point `mcp_servers.notion` at its `url`. The token is stored only in `.env` and
-`~/.hermes/config.yaml`, both mode 600. A ready-made example, `cron/jobs/example-notion-to-telegram`,
-sends a morning summary of your Notion tasks to Telegram.
+Observações: o servidor MCP é iniciado com `npx`, então o contêiner do Hermes precisa do
+Node.js; se os logs disserem que o `npx` está ausente, use uma imagem do Hermes que inclua
+o Node ou rode o servidor em outro lugar e aponte `mcp_servers.notion` para a sua `url`. O
+token fica armazenado apenas no `.env` e no `~/.hermes/config.yaml`, ambos com modo 600.
+Um exemplo pronto, `cron/jobs/example-notion-to-telegram`, envia um resumo matinal das suas
+tarefas do Notion para o Telegram.
 
 ---
 
-## Scheduled agents (cron)
+## Agentes agendados (cron)
 
-Hermes has a built-in scheduler (`hermes cron`) that runs an agent on a timer and sends the
-result to Telegram. Each agent is a folder in [`cron/jobs/`](cron/README.md):
+O Hermes tem um agendador embutido (`hermes cron`) que executa um agente em um horário
+definido e envia o resultado ao Telegram. Cada agente é uma pasta em [`cron/jobs/`](cron/README.md):
 
 ```
-cron/jobs/my-agent/
-├── job.env      ← name, schedule, delivery target, ENABLED flag
-└── prompt.md    ← what the agent should do (self-contained: a cron run has no chat memory)
+cron/jobs/meu-agente/
+├── job.env      ← nome, agenda, destino da entrega, flag ENABLED
+└── prompt.md    ← o que o agente deve fazer (autocontido: uma execução do cron não tem memória de chat)
 ```
 
-An example (`example-daily-brief`, disabled) is included. To add your own:
+Um exemplo (`example-daily-brief`, desabilitado) está incluído. Para adicionar o seu:
 
 ```bash
-cp -r cron/jobs/example-daily-brief cron/jobs/my-agent
-$EDITOR cron/jobs/my-agent/job.env cron/jobs/my-agent/prompt.md    # set ENABLED=1
-./scripts/cron_jobs.sh                                             # also runs during ./install.sh
-docker exec -it hermes hermes cron run "<NAME from job.env>"       # fire it once to test
+cp -r cron/jobs/example-daily-brief cron/jobs/meu-agente
+$EDITOR cron/jobs/meu-agente/job.env cron/jobs/meu-agente/prompt.md    # defina ENABLED=1
+./scripts/cron_jobs.sh                                                 # também roda durante o ./install.sh
+docker exec -it hermes hermes cron run "<NAME do job.env>"             # dispare uma vez para testar
 ```
 
-Schedules use the Pi's timezone unless the job sets `TIMEZONE`. A job can also run a plain
-script with no LLM (`MODE="script"`), which is cheaper and more reliable for simple alerts.
-The jobs fire only while the Hermes container is running, which it is after every boot.
+As agendas usam o fuso horário do Pi, a menos que o job defina `TIMEZONE`. Um job também
+pode executar um script simples sem LLM (`MODE="script"`), o que é mais barato e confiável
+para alertas simples. Os jobs só disparam enquanto o contêiner do Hermes está rodando, o
+que acontece após cada boot.
 
 ---
 
-## Security review
+## Revisão de segurança
 
-The last install step (`scripts/05_security_check.sh`) runs a quick, read-only review
-of the Pi and prints anything worth hardening. It never changes the system: every
-finding comes with the command to fix it, and you decide what to apply. None of the
-fixes are required for Hermes to run.
+A última etapa da instalação (`scripts/05_security_check.sh`) executa uma revisão rápida
+e somente leitura do Pi e imprime tudo o que vale a pena reforçar. Ela nunca altera o
+sistema: cada achado vem com o comando para corrigi-lo, e você decide o que aplicar.
+Nenhuma das correções é necessária para o Hermes funcionar.
 
-It checks for:
+Ela verifica:
 
-- `.env` readable by other local users (it holds your API keys)
-- the default `pi` account still being present (a common brute-force target)
-- SSH password authentication or direct root login being enabled
-- no fail2ban (bans IPs after repeated failed SSH logins)
-- no active host firewall (Hermes needs no inbound ports, so you can lock it down)
-- automatic security updates not installed
-- pending package updates
+- `.env` legível por outros usuários locais (ele guarda suas chaves de API)
+- a conta padrão `pi` ainda existir (alvo comum de força bruta)
+- autenticação por senha no SSH ou login direto como root habilitados
+- ausência do fail2ban (bane IPs após repetidas falhas de login SSH)
+- nenhum firewall de host ativo (o Hermes não precisa de portas de entrada, então você pode fechar tudo)
+- atualizações automáticas de segurança não instaladas
+- atualizações de pacotes pendentes
 
-Re-run it any time:
+Execute de novo quando quiser:
 
 ```bash
 ./scripts/05_security_check.sh
@@ -364,22 +373,22 @@ Re-run it any time:
 
 ---
 
-## Memory and shutdown
+## Memória e desligamento
 
-Memory and skills live on the Pi only, under `~/.hermes` (memories, skills,
-session database). Nothing is sent off-device.
+A memória e as skills ficam apenas no Pi, em `~/.hermes` (memórias, skills, banco de
+dados de sessões). Nada é enviado para fora do dispositivo.
 
 ```bash
-# Graceful shutdown (recommended)
+# Desligamento gracioso (recomendado)
 ./scripts/hermes-stop.sh
 
-# Or stop the container directly
+# Ou pare o contêiner diretamente
 docker compose stop hermes
 ```
 
 ---
 
-## Updating Hermes
+## Atualizando o Hermes
 
 ```bash
 docker compose pull
@@ -388,17 +397,17 @@ docker compose up -d
 
 ---
 
-## Reboot and power-off resilience
+## Resiliência a reinicializações e quedas de energia
 
-The installer wires this up automatically, so there is nothing extra to do:
+O instalador configura isso automaticamente, então não há nada extra a fazer:
 
-- `hermes-browser.service` and `hermes.service` are both enabled, so Hermes and the
-  browser server start on boot.
-- The Docker container uses `restart: unless-stopped`, so it self-heals if it crashes.
-- On a clean shutdown or reboot, `hermes.service` runs `scripts/hermes-stop.sh`,
-  which stops the container gracefully.
+- `hermes-browser.service` e `hermes.service` estão ambos habilitados, então o Hermes e o
+  servidor de navegador iniciam no boot.
+- O contêiner Docker usa `restart: unless-stopped`, então se recupera sozinho se travar.
+- Em um desligamento ou reinicialização limpa, o `hermes.service` executa
+  `scripts/hermes-stop.sh`, que para o contêiner de forma graciosa.
 
-Check it after a reboot:
+Verifique depois de reiniciar:
 
 ```bash
 systemctl is-enabled hermes.service hermes-browser.service
@@ -407,28 +416,28 @@ systemctl is-enabled hermes.service hermes-browser.service
 ## Logs
 
 ```bash
-docker compose logs -f hermes          # Hermes gateway
-journalctl -u hermes-browser -f        # Browser server
-docker exec -it hermes hermes cron list   # scheduled agents and their last run status
+docker compose logs -f hermes             # Gateway do Hermes
+journalctl -u hermes-browser -f           # Servidor de navegador
+docker exec -it hermes hermes cron list   # agentes agendados e o status da última execução
 ```
 
 ---
 
-## License
+## Licença
 
-**Code: MIT.** All scripts, templates and the browser server in this repository are
-under the [MIT License](LICENSE): use, modify and redistribute freely, including for
-commercial purposes.
+**Código: MIT.** Todos os scripts, modelos e o servidor de navegador deste repositório
+estão sob a [Licença MIT](LICENSE): use, modifique e redistribua livremente, inclusive
+para fins comerciais.
 
-This project is based on [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) by
-PapaDanielVi, also MIT-licensed.
+Este projeto é baseado no [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) de
+PapaDanielVi, também licenciado sob MIT.
 
 ---
 
-## How to cite
+## Como citar
 
-> Thiago Costa. *hermes-raspberry-pi: self-hosted Hermes Agent on Raspberry Pi 3B+*.
-> Available at <https://github.com/thiagogcosta/hermes-raspberry-pi>. MIT License.
+> Thiago Costa. *hermes-raspberry-pi: Hermes Agent auto-hospedado em Raspberry Pi 3B+*.
+> Disponível em <https://github.com/thiagogcosta/hermes-raspberry-pi>. Licença MIT.
 
 ```bibtex
 @misc{hermes-raspberry-pi,
@@ -442,13 +451,13 @@ PapaDanielVi, also MIT-licensed.
 
 ---
 
-## Contributing
+## Contribuindo
 
-Suggestions, bug reports and improvements are welcome.
+Sugestões, relatos de bugs e melhorias são bem-vindos.
 
-- **Found a bug?** Open an [issue](https://github.com/thiagogcosta/hermes-raspberry-pi/issues)
-  describing your board, OS version and the install step that failed.
-- **Want to improve the installer or the docs?** Fork the repo, make your change and
-  open a [pull request](https://github.com/thiagogcosta/hermes-raspberry-pi/pulls).
-- **Tested on a different board?** Let us know in an issue so the hardware notes can
-  be updated.
+- **Encontrou um bug?** Abra uma [issue](https://github.com/thiagogcosta/hermes-raspberry-pi/issues)
+  descrevendo sua placa, a versão do SO e a etapa da instalação que falhou.
+- **Quer melhorar o instalador ou a documentação?** Faça um fork do repositório, faça sua
+  alteração e abra um [pull request](https://github.com/thiagogcosta/hermes-raspberry-pi/pulls).
+- **Testou em outra placa?** Avise em uma issue para que as notas de hardware possam ser
+  atualizadas.
