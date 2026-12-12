@@ -2,14 +2,14 @@
 
 > Baseado no [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) de PapaDanielVi.
 
-**Versão atual:** 1.0.5
+**Versão atual:** 1.0.6
 
 **Hermes Agent auto-hospedado em um Raspberry Pi 3B+: um assistente de IA com o qual você
 conversa pelo Telegram, com memória local e um navegador Chromium local para pesquisa na
 web — sem APIs de busca de terceiros, e sua memória nunca sai do Pi. Apenas os prompts
 vão para o provedor de LLM que você escolher.**
 
-[![Versão: 1.0.5](https://img.shields.io/badge/Vers%C3%A3o-1.0.5-blue?style=flat-square)](#como-citar) [![Plataforma: Raspberry Pi 3B+](https://img.shields.io/badge/Plataforma-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#passo-a-passo-da-instalação) [![SO: Raspberry Pi OS 64 bits](https://img.shields.io/badge/SO-Raspberry%20Pi%20OS%20(64%20bits)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--gravar-o-raspberry-pi-os-64-bits) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#passo-a-passo-da-instalação) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#integração-com-o-notion) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: instalador](https://img.shields.io/badge/Bash-instalador-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Código: MIT](https://img.shields.io/badge/Código-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![Versão: 1.0.6](https://img.shields.io/badge/Vers%C3%A3o-1.0.6-blue?style=flat-square)](#como-citar) [![Plataforma: Raspberry Pi 3B+](https://img.shields.io/badge/Plataforma-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#passo-a-passo-da-instalação) [![SO: Raspberry Pi OS 64 bits](https://img.shields.io/badge/SO-Raspberry%20Pi%20OS%20(64%20bits)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--gravar-o-raspberry-pi-os-64-bits) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#passo-a-passo-da-instalação) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#integração-com-o-notion) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: instalador](https://img.shields.io/badge/Bash-instalador-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Código: MIT](https://img.shields.io/badge/Código-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 - Gateway do Telegram (lista de permissão para dois usuários)
 - Integração opcional com o Notion (leia/escreva suas páginas e bancos de dados pelo Telegram)
