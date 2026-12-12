@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/00_preflight.sh
-# Hardware and OS pre-flight checks. Requires 64-bit (aarch64) and a Debian-family
-# (apt) system, then detects the Pi model and total RAM to pick a memory limit.
+# Hardware and OS pre-flight checks. Requires 64-bit (aarch64) and an apt-based
+# system (developed and tested on Raspberry Pi OS 64-bit), then detects the Pi model and total RAM to pick a memory limit.
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -19,7 +19,7 @@ case "$ARCH" in
     ;;
   armv7l|armv6l|armhf)
     error "32-bit OS detected ($ARCH). Hermes and Playwright Chromium need a 64-bit OS.
-       Reflash with Raspberry Pi OS (64-bit) or Ubuntu Server arm64, then re-run."
+       Reflash with Raspberry Pi OS (64-bit), then re-run."
     ;;
   *)
     warn "Unexpected architecture '$ARCH'. This installer targets 64-bit ARM (Pi 3B+ or newer)."
@@ -29,8 +29,8 @@ esac
 
 # ── Package manager: require apt (Debian family) ──────────────
 if ! command -v apt-get &>/dev/null; then
-  error "No 'apt' found. This installer supports Debian-family Linux only
-       (Raspberry Pi OS, Ubuntu, Debian). Detected something else."
+  error "No 'apt' found. This installer targets Raspberry Pi OS (64-bit), which is
+       Debian-based and uses apt. Detected something else."
 fi
 info "Package manager OK: apt"
 

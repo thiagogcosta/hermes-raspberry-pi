@@ -25,10 +25,12 @@ TELEGRAM_BOT_TOKEN="$(env_get "$ENV_FILE" TELEGRAM_BOT_TOKEN)"
 TELEGRAM_ALLOWED_USERS="$(env_get "$ENV_FILE" TELEGRAM_ALLOWED_USERS)"
 ANTHROPIC_API_KEY="$(env_get "$ENV_FILE" ANTHROPIC_API_KEY)"
 OPENROUTER_API_KEY="$(env_get "$ENV_FILE" OPENROUTER_API_KEY)"
+NOTION_TOKEN="$(env_get "$ENV_FILE" NOTION_TOKEN)"
 OPENROUTER_MODEL="$(env_get "$ENV_FILE" OPENROUTER_MODEL)"
 
 # ── Validators ────────────────────────────────────────────────
 valid_user_ids() { [[ "$1" =~ ^[0-9]+(,[0-9]+)*$ ]]; }
+valid_notion_token() { [[ "$1" =~ ^(ntn_|secret_)[A-Za-z0-9_]+$ ]]; }
 
 write_env() {
   # Write the file fresh so it stays tidy, then lock it down.
@@ -39,6 +41,9 @@ write_env() {
     echo "# Telegram channel (leave empty to configure later inside the container)"
     echo "TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}"
     echo "TELEGRAM_ALLOWED_USERS=${TELEGRAM_ALLOWED_USERS}"
+    echo
+    echo "# Notion integration (leave empty to skip)"
+    echo "NOTION_TOKEN=${NOTION_TOKEN}"
     echo
     echo "# LLM providers (leave empty to configure later inside the container)"
     echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}"
@@ -66,7 +71,7 @@ note "Answer the prompts below. Press Enter to keep a shown default."
 echo
 
 # ── Channel (Telegram) — skippable ────────────────────────────
-note "Step 1/2 · Telegram channel"
+note "Step 1/3 · Telegram channel"
 if prompt_yesno "Configure the Telegram channel now? (skip to set it up later)" "y"; then
   prompt_secret "Telegram bot token (from @BotFather)" TELEGRAM_BOT_TOKEN "$TELEGRAM_BOT_TOKEN"
   while :; do
@@ -82,8 +87,26 @@ else
 fi
 echo
 
+# ── Notion — skippable ────────────────────────────────────────
+note "Step 2/3 · Notion integration"
+if prompt_yesno "Configure Notion now? (skip to set it up later)" "n"; then
+  note "Create an internal integration at https://www.notion.so/profile/integrations,"
+  note "then share your pages/databases with it (page menu → Connections)."
+  while :; do
+    prompt_secret "Notion integration token (ntn_… or secret_…)" NOTION_TOKEN "$NOTION_TOKEN"
+    if [[ -z "$NOTION_TOKEN" ]] || valid_notion_token "$NOTION_TOKEN"; then
+      break
+    fi
+    warn "That does not look like a Notion token (expected ntn_… or secret_…). Try again or leave empty."
+    NOTION_TOKEN=""
+  done
+else
+  info "Skipped Notion setup. Set NOTION_TOKEN in .env later and re-run ./install.sh."
+fi
+echo
+
 # ── LLM provider — skippable ──────────────────────────────────
-note "Step 2/2 · LLM provider"
+note "Step 3/3 · LLM provider"
 if prompt_yesno "Configure an LLM provider now? (skip to set it up later)" "y"; then
   local_provider=""
   prompt_value "Provider [anthropic/openrouter/both]" local_provider "anthropic"

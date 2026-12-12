@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/02_hermes_init.sh
-# Creates ~/.hermes, applies config template, copies skill file, and installs .gitignore.
+# Creates ~/.hermes, applies config template, copies skill files, and installs .gitignore.
 # Re-running is safe: config.yaml is only regenerated when .env values or templates change.
 set -euo pipefail
 
@@ -29,9 +29,10 @@ _config_inputs() {
   # Emit the values that matter for config.yaml so sha256sum can fingerprint them.
   echo "${TELEGRAM_BOT_TOKEN:-}"
   echo "${TELEGRAM_ALLOWED_USERS:-}"
+  echo "${NOTION_TOKEN:-}"
   echo "${BROWSER_SERVER_PORT:-5555}"
   echo "${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}"
-  cat "$REPO_DIR/config/config.yaml.template"
+  cat "$REPO_DIR/config/config.yaml.template" "$REPO_DIR/config/notion-mcp.yaml.template"
 }
 
 current_hash="$(_config_inputs | sha256sum | awk '{print $1}')"
@@ -64,6 +65,16 @@ if [[ ! -f "$CONFIG_FILE" || -z "$stored_hash" || "$current_hash" != "$stored_ha
     -e "s|{{OPENROUTER_MODEL}}|${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}|g" \
     "$REPO_DIR/config/config.yaml.template" >> "$CONFIG_FILE"
 
+  # Notion MCP server block, only when a token is present.
+  if [[ -n "${NOTION_TOKEN:-}" ]]; then
+    sed -e "s|{{NOTION_TOKEN}}|${NOTION_TOKEN}|g" \
+      "$REPO_DIR/config/notion-mcp.yaml.template" >> "$CONFIG_FILE"
+    info "Notion MCP server enabled in config.yaml."
+  else
+    info "No NOTION_TOKEN set — Notion integration left out of config.yaml."
+  fi
+
+  chmod 600 "$CONFIG_FILE"
   echo "$current_hash" > "$HASH_FILE"
   info "✓ config.yaml written and hash saved."
 else
@@ -78,6 +89,17 @@ if ! cmp -s "$SKILL_SRC" "$SKILL_DEST" 2>/dev/null; then
   info "Browser skill installed at $SKILL_DEST"
 else
   info "Browser skill already up to date — skipping."
+fi
+
+# ── Copy Notion skill file (only when Notion is configured) ───
+NOTION_SKILL_DEST="$HERMES_HOME/skills/notion.md"
+if [[ -n "${NOTION_TOKEN:-}" ]]; then
+  if ! cmp -s "$REPO_DIR/config/skill-notion.md" "$NOTION_SKILL_DEST" 2>/dev/null; then
+    cp "$REPO_DIR/config/skill-notion.md" "$NOTION_SKILL_DEST"
+    info "Notion skill installed at $NOTION_SKILL_DEST"
+  fi
+else
+  rm -f "$NOTION_SKILL_DEST"
 fi
 
 # ── Install .gitignore for ~/.hermes ─────────────────────────

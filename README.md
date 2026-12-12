@@ -4,18 +4,23 @@
 
 **Self-hosted Hermes Agent on a Raspberry Pi 3B+: an AI assistant you chat with on
 Telegram, with local memory and a local Chromium browser for web search — no
-third-party search APIs and nothing sent off-device.**
+third-party search APIs, and your memory never leaves the Pi. Only the prompts go to
+the LLM provider you choose.**
 
-[![Platform: Raspberry Pi 3B+](https://img.shields.io/badge/Platform-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#step-by-step-setup) [![OS: 64-bit Linux](https://img.shields.io/badge/OS-64--bit%20Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](#step-by-step-setup) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#step-by-step-setup) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: installer](https://img.shields.io/badge/Bash-installer-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Code: MIT](https://img.shields.io/badge/Code-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![Platform: Raspberry Pi 3B+](https://img.shields.io/badge/Platform-Raspberry%20Pi%203B%2B-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#step-by-step-setup) [![OS: Raspberry Pi OS 64-bit](https://img.shields.io/badge/OS-Raspberry%20Pi%20OS%20(64--bit)-C51A4A?style=flat-square&logo=raspberry-pi&logoColor=white)](#1--flash-raspberry-pi-os-64-bit) [![Docker: compose](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml) [![Telegram: bot](https://img.shields.io/badge/Telegram-bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#step-by-step-setup) [![Notion: MCP](https://img.shields.io/badge/Notion-MCP-000000?style=flat-square&logo=notion&logoColor=white)](#notion-integration) [![Python: 3](https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white)](browser/browser_server.py) [![Bash: installer](https://img.shields.io/badge/Bash-installer-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](install.sh) [![Code: MIT](https://img.shields.io/badge/Code-MIT-3da639?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 - Telegram gateway (two-user allowlist)
+- Optional Notion integration (read/write your pages and databases from Telegram)
 - Local memory and skills stored on the Pi
 - Local Chromium browser for web search (no third-party APIs)
+- LLM through OpenRouter (default: Liquid AI LFM3-1.7B, free tier) or Anthropic
+- Scheduled agents: drop a folder in `cron/jobs/` and Hermes runs it on a timer and sends the
+  result to Telegram
 
-**Target hardware:** Raspberry Pi 3B+ (1 GB RAM) running a 64-bit OS:
-Raspberry Pi OS (Bookworm), Ubuntu Server arm64, or Debian arm64. A 32-bit OS will
-not work (the Hermes image and Playwright Chromium are 64-bit only). Newer boards
-with more RAM (Pi 4/5) will perform better.
+**Target hardware and OS:** Raspberry Pi 3B+ (1 GB RAM) running **Raspberry Pi OS
+(64-bit)**, the operating system this project was built and tested on. The 32-bit
+Raspberry Pi OS will not work (the Hermes image and Playwright Chromium are 64-bit only).
+Newer boards with more RAM (Pi 4/5) will perform better.
 
 The installer prompts for everything it needs and can run in two ways: directly on
 the Pi (local), or from your laptop over SSH (remote). It only needs outbound
@@ -27,6 +32,7 @@ internet, no inbound ports. Hermes auto-starts on boot and survives power-offs.
 - [Repository structure](#repository-structure)
 - [Accessing the Raspberry Pi via SSH](#accessing-the-raspberry-pi-via-ssh)
 - [Step-by-step setup](#step-by-step-setup)
+- [Notion integration](#notion-integration)
 - [Scheduled agents (cron)](#scheduled-agents-cron)
 - [Security review](#security-review)
 - [Memory and shutdown](#memory-and-shutdown)
@@ -47,8 +53,12 @@ Telegram ──► Hermes Gateway (Docker) ──► LLM API (Anthropic / OpenRo
                  ├── ~/.hermes/state.db       ├── Browser Server (localhost:5555)
                  │   (SQLite, per-session)    │   Playwright + Chromium + Xvfb
                  │                           │
-                 └── ~/.hermes/memories       └── DuckDuckGo / direct fetch
-                     (local, on-device only)
+                 ├── ~/.hermes/memories       └── DuckDuckGo / direct fetch
+                 │   (local, on-device only)
+                 │
+                 ├── Notion MCP server (optional) ──► Notion API
+                 │
+                 └── Scheduled agents (hermes cron, jobs in cron/jobs/) ──► Telegram
 ```
 
 Two separate processes run alongside each other:
@@ -70,6 +80,8 @@ hermes-raspberry-pi/
 ├── docker-compose.yml
 ├── config/
 │   ├── config.yaml.template     ← copied to ~/.hermes/config.yaml
+│   ├── notion-mcp.yaml.template ← Notion MCP block, added only when NOTION_TOKEN is set
+│   ├── skill-notion.md          ← copied to ~/.hermes/skills/ when Notion is configured
 │   ├── skill-browser.md         ← copied to ~/.hermes/skills/
 │   └── hermes.service           ← systemd unit (optional, for auto start/stop)
 ├── browser/
@@ -146,14 +158,20 @@ entirely — the [Security review](#security-review) step suggests exactly how.
 
 ## Step-by-step setup
 
-### 1  Flash a 64-bit OS
+### 1  Flash Raspberry Pi OS (64-bit)
 
-Use **Raspberry Pi OS Lite 64-bit (Bookworm)** or Ubuntu Server arm64. Enable SSH
-during flash. No desktop environment needed.
+This project uses **Raspberry Pi OS (64-bit)**. In the Raspberry Pi Imager choose
+*Raspberry Pi OS (other)* → **Raspberry Pi OS Lite (64-bit)** (no desktop environment
+needed) and enable SSH during the flash. Confirm it after the first boot:
+
+```bash
+uname -m                            # must print aarch64
+cat /etc/os-release                 # Raspberry Pi OS / Debian GNU/Linux
+```
 
 ```bash
 # After first login, expand filesystem and update
-sudo raspi-config --expand-rootfs   # Pi OS only
+sudo raspi-config --expand-rootfs
 sudo apt update && sudo apt full-upgrade -y
 sudo reboot
 ```
@@ -183,9 +201,11 @@ Where is Hermes being installed?
   2) A remote Pi over SSH (I'll ask for IP/port/user)
 ```
 
-Then it prompts for everything it needs and writes `.env` for you. The Telegram
-channel and the LLM provider are both **skippable**: press skip and configure them
-later from inside the container (see below).
+Then it prompts for everything it needs and writes `.env` for you: the Telegram bot
+token and allowed user IDs, the Notion token (optional), then the LLM provider (Anthropic, OpenRouter or both) and,
+for OpenRouter, the model id (see [Choosing the LLM model](#choosing-the-llm-model)).
+The Telegram channel, Notion and the LLM provider are all **skippable**: press skip and
+configure them later from inside the container (see below).
 
 **Remote mode** collects the same config on your laptop, then copies the repo and
 `.env` to the Pi over SSH and runs the local installer there. Nothing listens for
@@ -193,7 +213,7 @@ inbound connections on the Pi. See [Accessing the Raspberry Pi via
 SSH](#accessing-the-raspberry-pi-via-ssh) if you have not set up SSH yet.
 
 Under the hood the local install runs:
-- `scripts/00_preflight.sh`   — checks 64-bit + apt, picks a memory limit for the board
+- `scripts/00_preflight.sh`   — checks Raspberry Pi OS 64-bit (aarch64 + apt), picks a memory limit for the board
 - `scripts/00_configure.sh`   — interactive prompts, writes `.env`
 - `scripts/01_system_deps.sh` — Docker, Python, uv, Chromium, Xvfb, git
 - `scripts/02_hermes_init.sh` — creates `~/.hermes`, writes `config.yaml`
@@ -218,11 +238,78 @@ docker compose restart hermes
 
 You can also just re-run `./install.sh` to add the values to `.env`.
 
+#### Choosing the LLM model
+
+With OpenRouter, the model is `OPENROUTER_MODEL` in `.env`. The default is
+`liquid/lfm-3-1.7b:free`, Liquid AI's 1.7B-parameter model (256K context, built for agents
+and tool calling), which costs nothing. It runs on OpenRouter's servers, not on the Pi. Read these
+before keeping it:
+
+- The free variant's OpenRouter page says prompts and outputs may be retained and used to
+  train Liquid models. The paid `liquid/lfm-3-1.7b` is about $0.08 in / $0.20 out per million
+  tokens.
+- A 1.7B model is small for an agent with tools and a browser; if answers are weak, try a
+  larger model. Any id from [openrouter.ai/models](https://openrouter.ai/models) works.
+- Free endpoints are rate limited and their availability varies.
+
+To change it on an installed Pi, edit `OPENROUTER_MODEL` in `.env`, then:
+
+```bash
+./scripts/02_hermes_init.sh        # regenerates ~/.hermes/config.yaml (the old one is kept as .bak)
+docker compose restart hermes
+```
+
 ### 5  Test
 
 Have each allowed user send `/start` to the bot. They should receive a greeting.
 Ask the agent to "search for today's news about Raspberry Pi" to verify the browser
-tool is working.
+tool is working. If Notion is configured, ask it to "list my Notion pages" (see below).
+
+---
+
+## Telegram setup
+
+1. In Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot` and copy the
+   **bot token** it gives you.
+2. Talk to [@userinfobot](https://t.me/userinfobot) to get the numeric **user ID** of each
+   person who may use the bot (up to two, comma-separated, no spaces).
+3. Give both to the installer (`TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_USERS` in `.env`),
+   or set them later and re-run `./install.sh`, then `docker compose restart hermes`.
+
+Only the allowed user IDs get answers; everyone else is ignored. Scheduled agents deliver to
+the first allowed user by default (`DELIVER="telegram"`), or to any chat with
+`telegram:<chat_id>`.
+
+---
+
+## Notion integration
+
+Hermes talks to Notion through the official Notion MCP server (`@notionhq/notion-mcp-server`),
+started by Hermes itself from `config.yaml` (`mcp_servers.notion`). Once connected you can
+chat on Telegram: "save this to my Notion inbox", "what is due today in Tasks?", and scheduled
+agents can read or write Notion and send the result to Telegram.
+
+1. Create an **internal integration** at
+   [notion.so/profile/integrations](https://www.notion.so/profile/integrations) and copy its
+   token (`ntn_…` or `secret_…`).
+2. In Notion, open each page or database Hermes should use → **⋯ → Connections** → add your
+   integration. The integration only sees what you share with it.
+3. Give the token to the installer (it asks in step 2/3), or put it in `.env` and apply it:
+
+```bash
+echo 'NOTION_TOKEN=ntn_xxx' >> .env      # or edit the existing empty NOTION_TOKEN= line
+./scripts/02_hermes_init.sh              # adds the notion MCP block to ~/.hermes/config.yaml
+docker compose up -d --force-recreate hermes
+```
+
+4. Test from Telegram: "search my Notion for <page title>". If the tools do not show up, send
+   `/reload-mcp` to the bot and check `docker compose logs -f hermes`.
+
+Notes: the MCP server is started with `npx`, so the Hermes container needs Node.js; if the
+logs say `npx` is missing, use a Hermes image that ships Node or run the server elsewhere and
+point `mcp_servers.notion` at its `url`. The token is stored only in `.env` and
+`~/.hermes/config.yaml`, both mode 600. A ready-made example, `cron/jobs/example-notion-to-telegram`,
+sends a morning summary of your Notion tasks to Telegram.
 
 ---
 
@@ -322,6 +409,7 @@ systemctl is-enabled hermes.service hermes-browser.service
 ```bash
 docker compose logs -f hermes          # Hermes gateway
 journalctl -u hermes-browser -f        # Browser server
+docker exec -it hermes hermes cron list   # scheduled agents and their last run status
 ```
 
 ---

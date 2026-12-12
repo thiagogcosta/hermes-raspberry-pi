@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — interactive installer for hermes-pi.
+# install.sh — interactive installer for hermes-raspberry-pi (Raspberry Pi OS 64-bit).
 #
 # Modes:
 #   local   Install on the machine you are running this from (the Pi itself).
@@ -116,7 +116,7 @@ run_remote() {
     || error "Could not SSH to $target. Check host/port/user/key."
   case "$remote_arch" in
     aarch64|arm64) info "Remote architecture OK: $remote_arch" ;;
-    *) error "Remote is '$remote_arch'. A 64-bit (aarch64) Pi OS is required." ;;
+    *) error "Remote is '$remote_arch'. Raspberry Pi OS (64-bit) is required." ;;
   esac
 
   local remote_dir="hermes-pi"
@@ -152,6 +152,7 @@ print_summary() {
   local where="$1" target="${2:-}" ssh_opts_str="${3:-}"
   local tg_token prov_a prov_o
   tg_token="$(env_get "$REPO_DIR/.env" TELEGRAM_BOT_TOKEN)"
+  notion_token="$(env_get "$REPO_DIR/.env" NOTION_TOKEN)"
   prov_a="$(env_get "$REPO_DIR/.env" ANTHROPIC_API_KEY)"
   prov_o="$(env_get "$REPO_DIR/.env" OPENROUTER_API_KEY)"
 
@@ -191,6 +192,17 @@ print_summary() {
     warn "    ${prefix}docker exec -it hermes hermes config   # set Telegram bot token + users"
     warn "    (or re-run ./install.sh to add it to .env)"
     warn "    docker compose restart hermes"
+  fi
+
+  if [[ -z "$notion_token" ]]; then
+    info ""
+    info "  Notion is not connected (optional). To enable it, set NOTION_TOKEN in .env"
+    info "  (token from notion.so/profile/integrations), re-run ./install.sh, and share"
+    info "  your pages with the integration in Notion (Connections)."
+  else
+    info ""
+    info "  Notion is connected. Share the pages/databases Hermes should use with the"
+    info "  integration in Notion (page menu → Connections)."
   fi
 
   # ── Kanban board ──────────────────────────────────────────────

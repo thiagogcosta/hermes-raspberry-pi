@@ -22,7 +22,7 @@ logs/
 __pycache__/
 *.pyc
 
-# Secret config: holds the Telegram bot token
+# Secret config: holds the Telegram bot token and the Notion token
 config.yaml
 config.yaml.bak
 .config.hash

@@ -1,0 +1,10 @@
+
+# Notion integration (official Notion MCP server, run by Hermes over stdio).
+# Appended to config.yaml by scripts/02_hermes_init.sh only when NOTION_TOKEN is set.
+# Stdio MCP servers get a filtered environment, so the token is passed explicitly here.
+mcp_servers:
+  notion:
+    command: "npx"
+    args: ["-y", "@notionhq/notion-mcp-server"]
+    env:
+      NOTION_TOKEN: "{{NOTION_TOKEN}}"
