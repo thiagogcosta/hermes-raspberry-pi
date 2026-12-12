@@ -147,7 +147,7 @@ echo
 
 # ── GitHub backup — skippable ─────────────────────────────────
 note "Step 4/4 · Backup to a private GitHub repo (memories, skills, agents)"
-note "GUARDRAIL: pushing to a public repository is blocked. Backup runs every day at 06:00."
+note "GUARDRAIL: pushing to a public repository is blocked. Backup runs every hour."
 note "Optional. First create an EMPTY PRIVATE repository on GitHub (e.g. hermes-data); the installer"
 note "never creates it. You will give your GitHub user and (optionally) a token, then the repo."
 if prompt_yesno "Back up memories, skills and agents to a private GitHub repo?" "n"; then

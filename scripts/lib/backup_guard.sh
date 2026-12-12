@@ -8,7 +8,7 @@
 # How: an unauthenticated GitHub API request for the repo. Private repos answer 404 to
 # anonymous callers; a public repo answers 200.
 
-BACKUP_SCHEDULE_TEXT="every day at 06:00 (6 AM, the Pi's local time)"
+BACKUP_SCHEDULE_TEXT="every hour (on the hour, the Pi's local time)"
 
 # backup_guard_slug <git@github.com:owner/repo.git | https://github.com/owner/repo[.git] | owner/repo>
 # Echo "owner/repo", or return 1.

@@ -7,8 +7,10 @@ Type=simple
 WorkingDirectory={{REPO_DIR}}/browser
 Environment="BROWSER_SERVER_PORT={{BROWSER_SERVER_PORT}}"
 Environment="PATH=/usr/local/bin:/usr/bin:/bin"
-# Use xvfb-run for headless Chromium without X11 display
-ExecStart=/usr/bin/xvfb-run --auto-server-num --server-arg="-screen 0 1920x1080x24" /opt/hermes-pi/venv/bin/python {{REPO_DIR}}/browser/browser_server.py
+# Use xvfb-run for headless Chromium without X11 display.
+# Debian's xvfb-run spells these -a (--auto-servernum) and -s (--server-args); it has no
+# --auto-server-num / --server-arg, which made the service crash-loop.
+ExecStart=/usr/bin/xvfb-run -a -s "-screen 0 1920x1080x24" /opt/hermes-pi/venv/bin/python {{REPO_DIR}}/browser/browser_server.py
 Restart=always
 RestartSec=5
 StandardOutput=journal

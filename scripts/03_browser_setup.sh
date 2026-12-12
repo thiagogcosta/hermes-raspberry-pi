@@ -68,12 +68,19 @@ sudo systemctl enable hermes-browser.service
 sudo systemctl restart hermes-browser.service
 
 # ── Verify service ────────────────────────────────────────────────
-sleep 2
-if systemctl is-active --quiet hermes-browser.service; then
-    info "✓ Browser service started successfully"
+# Chromium takes a few seconds to launch, so poll /health instead of a fixed sleep. "active"
+# alone is not enough: systemd restarts a crashing server every 5 s.
+ok=0
+for _ in $(seq 1 30); do
+  if curl -fsS -m 3 "http://127.0.0.1:${BROWSER_SERVER_PORT}/health" >/dev/null 2>&1; then ok=1; break; fi
+  sleep 1
+done
+if [[ "$ok" -eq 1 ]]; then
+    info "✓ Browser service started successfully (health check OK)"
 else
-    info "⚠ Browser service may not have started. Check logs:"
-    info "  journalctl -u hermes-browser -f"
+    warn "⚠ Browser service did not answer on port ${BROWSER_SERVER_PORT} within 30 s. Last log lines:"
+    sudo journalctl -u hermes-browser -n 25 --no-pager 2>&1 | sed 's/^/    /' >&2 || true
+    warn "  Follow it with: journalctl -u hermes-browser -f"
 fi
 
 info "✓ Browser setup complete."

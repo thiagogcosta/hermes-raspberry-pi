@@ -114,6 +114,8 @@ Approximate figures (USD, from memory — tell the user to verify current pricin
 - **remote** — collects config on the controlling machine, then copies the repo and
   `.env` to the Pi over SSH and runs `install.sh --local --noninteractive` there.
 
+`01_system_deps.sh` adds the user to the `docker` group, which a running session does not see yet, so `install.sh` runs the later steps through `sg docker` when `docker info` is denied (`docker_needs_group`). `03_browser_setup.sh` polls `/health` for up to 30 s and prints the last `journalctl` lines when the browser service does not answer.
+
 Flags: `--local`, `--remote`, `--noninteractive`. The Telegram channel and LLM
 provider are skippable in `00_configure.sh`; the post-install summary tells the user
 how to configure them later via `docker exec -it hermes hermes config`.
@@ -124,7 +126,7 @@ Sub-scripts (local mode), in order:
 2. `scripts/02_hermes_init.sh` — creates `~/.hermes`, writes `config.yaml` (telegram
    block only when a token is set)
 3. `scripts/backup_setup.sh` — optional (only when `BACKUP_REPO` is set): deploy key, public-repo
-   guardrail, clone/restore, 06:00 timer, first backup; never fails the install (see "GitHub backup" below)
+   guardrail, clone/restore, hourly timer, first backup; never fails the install (see "GitHub backup" below)
 4. `scripts/03_browser_setup.sh` — installs Python deps with uv, Playwright browsers,
    starts service (browser port templated from `.env`)
 5. `scripts/04_hermes_start.sh` — pulls Docker image, starts Hermes, and
@@ -185,11 +187,11 @@ These files are part of the implementation:
 ### GitHub backup (optional, off unless `BACKUP_REPO` is set in `.env`)
 **Guardrails — keep these invariants when editing:**
 - **Never push to a public repo.** `scripts/lib/backup_guard.sh` (`backup_guard_check`) asks the unauthenticated GitHub API (404 = private, 200 = public) and **fails closed** (anything else, e.g. offline/rate limit, also refuses). It runs on every `push` and `pull` in `backup_sync.sh`, in `backup_setup.sh`, and again from a `pre-push` hook installed in `~/.hermes-backup/.git/hooks`. Do not add a bypass flag.
-- **Schedule is explicit: memories/, skills/ and agents/ are backed up every day at 06:00 (6 AM, Pi local time)** by `hermes-backup.timer` (`Persistent=true` catches a missed run). There is no interval setting. Besides the timer, a push also runs once at the end of `backup_setup.sh` (first backup), on clean shutdown (`scripts/hermes-stop.sh`, `timeout 60`, never blocks shutdown) and on a manual `./scripts/backup_sync.sh push`; all of them go through the guardrail. If this changes, update the timer, `.env.example`, the script headers and the README "Backup no GitHub" section together.
+- **Schedule is explicit: memories/, skills/ and agents/ are backed up every hour (`OnCalendar=hourly`, Pi local time)** by `hermes-backup.timer` (`Persistent=true` catches a missed run). There is no interval setting. Besides the timer, a push also runs once at the end of `backup_setup.sh` (first backup), on clean shutdown (`scripts/hermes-stop.sh`, `timeout 60`, never blocks shutdown) and on a manual `./scripts/backup_sync.sh push`; all of them go through the guardrail. If this changes, update the timer, `.env.example`, the script headers and the README "Backup no GitHub" section together.
 - `scripts/backup_sync.sh push|pull|status` — rsyncs `~/.hermes/memories`→`memories/`, `~/.hermes/skills`→`skills/`, `cron/jobs`→`agents/` into a local clone (`~/.hermes-backup`) of a PRIVATE GitHub repo, then commits/pushes (`pull` restores). Auth is a dedicated SSH deploy key `~/.ssh/hermes_backup` (via `GIT_SSH_COMMAND`), so no token lives in `.env` (docker-compose passes the whole `.env` to the container). Never deletes in the repo unless `BACKUP_SYNC_DELETE=1`. Re-execs as the repo owner (with that user's HOME) when run as root (systemd stop hook). `state.db` is deliberately not synced.
 - `scripts/backup_setup.sh` (`github_configure`) — optional automatic deploy-key setup: the backup repo is **always supplied by the user and never created by the installer**. With a one-off token (prompted silently, or `HERMES_GITHUB_TOKEN`; held only in memory, never written to disk/.env) it confirms via the API that the repo exists and is private (refuses a public one; on 404 it asks the user to create it) and registers the deploy key with `read_only:false`. Falls back to the manual instructions. The token is typed in step 4/4 of `00_configure.sh` (after `GITHUB_USER`, before the repo; it validates `/user` and the repo's existence/privacy right away) and stored in `.env` as `GITHUB_TOKEN` only until `backup_setup.sh` runs: its FIRST action reads it and blanks it in `.env` (before any early exit), because docker-compose passes `.env` to the container; `install.sh` remote mode also blanks the laptop's copy. Never persist it and out of `ps` (curl reads the header via `-K -`).
 - `scripts/backup_setup.sh` — install step (runs after `02_hermes_init.sh`, before Hermes starts): installs git/rsync, creates the deploy key and prints the public key (interactive wait until the user adds it with write access), **refuses a public repo** (unauthenticated GitHub API check), clones, restores when there are no local memories, installs the timer. Normalises `owner/repo`/https to `git@github.com:owner/repo.git`. Never fails the install.
-- `config/hermes-backup.service` / `.timer` — systemd units (`{{REPO_DIR}}`, `{{USER}}` substituted); the timer is `OnCalendar=*-*-* 06:00:00`, `Persistent=true`; `scripts/hermes-stop.sh` also pushes on shutdown.
+- `config/hermes-backup.service` / `.timer` — systemd units (`{{REPO_DIR}}`, `{{USER}}` substituted); the timer is `OnCalendar=hourly`, `Persistent=true`; `scripts/hermes-stop.sh` also pushes on shutdown.
 - `.env` keys: `GITHUB_USER`, `GITHUB_TOKEN` (one-off, see below), `BACKUP_REPO`, `BACKUP_BRANCH`, `BACKUP_SYNC_DELETE` (step 4/4 of `00_configure.sh`).
 
 ### Browser Server

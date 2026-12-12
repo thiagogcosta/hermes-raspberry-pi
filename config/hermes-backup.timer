@@ -1,10 +1,10 @@
 [Unit]
-Description=Daily 06:00 backup of Hermes memories, skills and agents to the private GitHub repo
+Description=Hourly backup of Hermes memories, skills and agents to the private GitHub repo
 
 [Timer]
-# Every day at 06:00 (6 AM) in the Pi's local timezone (check with: timedatectl).
-OnCalendar=*-*-* 06:00:00
-# If the Pi was off at 06:00, run once as soon as it is back up.
+# Every hour, on the hour (00:00, 01:00, ... 23:00), in the Pi's local timezone.
+OnCalendar=hourly
+# If the Pi was off at a scheduled time, run once as soon as it is back up.
 Persistent=true
 
 [Install]

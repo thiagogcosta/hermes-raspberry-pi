@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # scripts/backup_sync.sh — back up Hermes memories, skills and agents to a PRIVATE GitHub repo.
 #
-# SCHEDULE: the backup of memories/, skills/ and agents/ runs EVERY DAY AT 06:00 (6 AM,
+# SCHEDULE: the backup of memories/, skills/ and agents/ runs EVERY HOUR (OnCalendar=hourly,
 # the Pi's local time) via hermes-backup.timer. Besides that it runs once at the end of the
 # install (first backup), on a clean shutdown (hermes-stop.sh), and whenever you call `push`.
 # GUARDRAIL: it is impossible to push to a public repository — see scripts/lib/backup_guard.sh.
 # Every push re-checks the repo's visibility (fail closed) and a git pre-push hook repeats it.
 #
-#   ./scripts/backup_sync.sh push     # local -> repo (commit + push; the 06:00 timer, install and shutdown run it)
+#   ./scripts/backup_sync.sh push     # local -> repo (commit + push; the hourly timer, install and shutdown run it)
 #   ./scripts/backup_sync.sh pull     # repo -> local (restore; overwrites differing local files)
 #   ./scripts/backup_sync.sh status   # last commits of the backup repo and pending local changes
 #

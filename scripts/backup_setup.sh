@@ -5,7 +5,7 @@
 #   2. GUARDRAIL: refuses a PUBLIC repo (and installs a pre-push hook that repeats the check);
 #      waits (interactive) until the deploy key is added with write access
 #   3. clones the repo to ~/.hermes-backup and restores when the Pi has no memories yet
-#   4. enables a systemd timer: memories/, skills/ and agents/ are backed up EVERY DAY AT 06:00
+#   4. enables a systemd timer: memories/, skills/ and agents/ are backed up EVERY HOUR
 #      (plus a first backup at the end of this script, and one on shutdown)
 set -uo pipefail
 
@@ -181,5 +181,5 @@ sudo systemctl enable --now hermes-backup.timer >/dev/null 2>&1 \
   && info "✓ hermes-backup.timer enabled: backup of memories/, skills/ and agents/ runs ${BACKUP_SCHEDULE_TEXT}." \
   || warn "Could not enable hermes-backup.timer."
 
-# First backup right away (the guardrail still applies); afterwards the 06:00 timer takes over.
-bash "$REPO_DIR/scripts/backup_sync.sh" push || warn "Initial push failed; the 06:00 timer will retry."
+# First backup right away (the guardrail still applies); afterwards the hourly timer takes over.
+bash "$REPO_DIR/scripts/backup_sync.sh" push || warn "Initial push failed; the hourly timer will retry."

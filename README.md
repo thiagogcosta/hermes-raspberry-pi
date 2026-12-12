@@ -16,7 +16,7 @@ vão para o provedor de LLM que você escolher.**
 - Memória e skills armazenadas localmente no Pi
 - Navegador Chromium local para pesquisa na web (sem APIs de terceiros)
 - LLM via OpenRouter (padrão: Liquid AI LFM3-1.7B, plano gratuito) ou Anthropic
-- Backup opcional de memórias, skills e agentes em um repositório privado do GitHub, todo dia às 06h00, na instalação e no desligamento (desligado por padrão; push em repositório público é bloqueado)
+- Backup opcional de memórias, skills e agentes em um repositório privado do GitHub, de hora em hora, na instalação e no desligamento (desligado por padrão; push em repositório público é bloqueado)
 - Agentes agendados: coloque uma pasta em `cron/jobs/` e o Hermes a executa em um
   horário definido e envia o resultado para o Telegram
 
@@ -231,7 +231,8 @@ repositório e o `.env` para o Pi via SSH e executa o instalador local lá. Nada
 escutando conexões de entrada no Pi. Veja [Acessando o Raspberry Pi via
 SSH](#acessando-o-raspberry-pi-via-ssh) se você ainda não configurou o SSH.
 
-Por baixo dos panos, a instalação local executa:
+Por baixo dos panos, a instalação local executa (se o Docker acabou de ser instalado e a sua sessão ainda não
+enxerga o grupo `docker`, o instalador roda os passos seguintes com `sg docker` sozinho):
 
 - `scripts/00_preflight.sh`   — verifica Raspberry Pi OS 64 bits (aarch64 + apt), define um limite de memória para a placa
 - `scripts/00_configure.sh`   — perguntas interativas, escreve o `.env`
@@ -429,7 +430,7 @@ servidores do GitHub, em texto simples (não criptografado por você); use um re
    keys* do seu repositório, marcando **Allow write access**, e pressione Enter. A chave só
    acessa esse repositório. Para rodar sem perguntas, também vale exportar `HERMES_GITHUB_TOKEN`.
 4. Ele recusa repositórios **públicos**, clona em `~/.hermes-backup`, restaura um backup
-   existente se o Pi ainda não tiver memórias e ativa o `hermes-backup.timer` (todo dia às 06:00) e já faz o primeiro backup.
+   existente se o Pi ainda não tiver memórias e ativa o `hermes-backup.timer` (de hora em hora) e já faz o primeiro backup.
 
 **Guardrails**
 
@@ -438,15 +439,15 @@ servidores do GitHub, em texto simples (não criptografado por você); use um re
   confirmada (sem internet, limite da API etc.): o bloqueio falha para o lado seguro. Há duas
   camadas: o `backup_sync.sh` e um hook `pre-push` no clone, que barra até um `git push`
   manual dentro de `~/.hermes-backup`. O instalador também recusa ativar o backup.
-- **Horário fixo: todo dia às 06h00 da manhã.** O backup de `memories/`, `skills/` e
-  `agents/` é feito **uma vez por dia, às 06:00** (fuso horário do Pi; confira com
-  `timedatectl`), pelo `hermes-backup.timer`. Se o Pi estiver desligado nesse horário, o
-  backup roda assim que ele ligar.
+- **Frequência fixa: de hora em hora.** O backup de `memories/`, `skills/` e `agents/` roda
+  **a cada hora cheia** (00:00, 01:00, … 23:00, no fuso horário do Pi; confira com
+  `timedatectl`), pelo `hermes-backup.timer` (`OnCalendar=hourly`). Se o Pi estiver desligado
+  num desses horários, o backup roda assim que ele ligar. Só há commit quando algo mudou.
 - **Outros momentos em que o backup roda:** uma vez no fim da instalação (primeiro backup) e
   uma vez em cada desligamento limpo (`hermes-stop.sh`, limite de 60 s, sem travar o
   desligamento se falhar), além de quando você rodar `./scripts/backup_sync.sh push` à mão.
-  Todos passam pelo guardrail acima. Fora desses momentos, mudanças feitas depois das 06:00
-  só entram no backup do dia seguinte (uma queda de energia não executa o backup de desligamento).
+  Todos passam pelo guardrail acima. Uma queda de energia não executa o backup de desligamento,
+  então no pior caso você perde até uma hora de mudanças.
 
 Só há commit quando algo mudou. Nada é apagado do repositório por padrão; use
 `BACKUP_SYNC_DELETE=1` para espelhar também as remoções locais. Comandos manuais:

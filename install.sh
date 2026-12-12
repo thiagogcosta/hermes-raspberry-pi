@@ -52,6 +52,15 @@ if [[ -z "$MODE" ]]; then
   esac
 fi
 
+# True when Docker is installed and $USER is in the docker group, but this session cannot
+# use the daemon yet (the group only applies to sessions started after usermod).
+docker_needs_group() {
+  command -v docker &>/dev/null || return 1
+  command -v sg &>/dev/null || return 1
+  docker info &>/dev/null && return 1
+  getent group docker | cut -d: -f4 | tr ',' '\n' | grep -qx "$USER"
+}
+
 # ──────────────────────────────────────────────────────────────
 # LOCAL MODE
 # ──────────────────────────────────────────────────────────────
@@ -78,7 +87,15 @@ run_local() {
     info "Running $script …"
     chmod +x "$REPO_DIR/$script"
     # REPO_DIR is exported at the top, so sub-scripts inherit it.
-    bash "$REPO_DIR/$script"
+    if docker_needs_group; then
+      # 01_system_deps.sh just added $USER to the docker group, but this SSH/login session
+      # does not have the new group yet ("permission denied … docker.sock"). Run the step
+      # with the docker group instead of asking you to log out and back in.
+      info "Docker group not active in this session yet — running this step via 'sg docker'."
+      sg docker -c "bash $(printf '%q' "$REPO_DIR/$script")"
+    else
+      bash "$REPO_DIR/$script"
+    fi
     info "✓ $script done"
   done
 
