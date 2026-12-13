@@ -1,10 +1,5 @@
 # hermes-raspberry-pi
 
-> 🤖 Este repositório foi escrito com IA, usando o **Claude Sonnet 5.5**.
-> Isso vale para este repositório, e não para o projeto original em que ele se baseia.
->
-> Baseado no [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) de PapaDanielVi.
-
 **Versão atual:** 1.0.8
 
 **Hermes Agent auto-hospedado em um Raspberry Pi 3B+: um assistente de IA com o qual você
@@ -52,6 +47,7 @@ quedas de energia.
 - [Licença](#licença)
 - [Como citar](#como-citar)
 - [Contribuindo](#contribuindo)
+- [Contribuidores](#contribuidores-2)
 
 ---
 
@@ -605,3 +601,17 @@ Sugestões, relatos de bugs e melhorias são bem-vindos.
   alteração e abra um [pull request](https://github.com/thiagogcosta/hermes-raspberry-pi/pulls).
 - **Testou em outra placa?** Avise em uma issue para que as notas de hardware possam ser
   atualizadas.
+
+---
+
+## Contribuidores <sup>2</sup>
+
+<p>
+  <a href="https://github.com/thiagogcosta"><img src="docs/contributors/thiagogcosta.svg" width="32" height="32" alt="@thiagogcosta" align="middle"></a>
+  <a href="https://github.com/thiagogcosta"><b>thiagogcosta</b></a> Thiago Costa
+</p>
+
+<p>
+  <a href="https://github.com/claude"><img src="docs/contributors/claude.svg" width="32" height="32" alt="@claude" align="middle"></a>
+  <a href="https://github.com/claude"><b>claude</b></a> Claude
+</p>
