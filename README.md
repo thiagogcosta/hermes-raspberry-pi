@@ -1,5 +1,8 @@
 # hermes-raspberry-pi
 
+> 🤖 Este repositório foi escrito com IA, usando o **Claude Sonnet 5.5**.
+> Isso vale para este repositório, e não para o projeto original em que ele se baseia.
+>
 > Baseado no [hermes-pi](https://github.com/PapaDanielVi/hermes-pi) de PapaDanielVi.
 
 **Versão atual:** 1.0.7
