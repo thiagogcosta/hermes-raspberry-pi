@@ -14,6 +14,7 @@ vão para o provedor de LLM que você escolher.**
 - Memória e skills armazenadas localmente no Pi
 - Navegador Chromium local para pesquisa na web (sem APIs de terceiros)
 - LLM via OpenRouter (padrão: Liquid AI LFM3-1.7B, plano gratuito) ou Anthropic
+- Fallback opcional para o Nemotron 3.5 Lightning na NVIDIA quando o modelo principal falha (ex.: créditos esgotados)
 - Backup opcional de memórias, skills e agentes em um repositório privado do GitHub, de hora em hora, na instalação e no desligamento (desligado por padrão; push em repositório público é bloqueado)
 - Agentes agendados: coloque uma pasta em `cron/jobs/` e o Hermes a executa em um
   horário definido e envia o resultado para o Telegram
@@ -54,7 +55,7 @@ quedas de energia.
 ## Arquitetura
 
 ```
-Telegram ──► Hermes Gateway (Docker) ──► API do LLM (Anthropic / OpenRouter)
+Telegram ──► Hermes Gateway (Docker) ──► API do LLM (Anthropic / OpenRouter, fallback NVIDIA)
   (texto)        │                           │
                  ├── ~/.hermes/state.db       ├── Servidor de navegador (localhost:5555)
                  │   (SQLite, por sessão)     │   Playwright + Chromium + Xvfb
@@ -89,6 +90,7 @@ hermes-raspberry-pi/
 ├── config/
 │   ├── config.yaml.template     ← copiado para ~/.hermes/config.yaml
 │   ├── notion-mcp.yaml.template ← bloco MCP do Notion, adicionado só quando NOTION_TOKEN está definido
+│   ├── fallback-nvidia.yaml.template ← fallback Nemotron, adicionado só quando NVIDIA_API_KEY está definido
 │   ├── skill-notion.md          ← copiado para ~/.hermes/skills/ quando o Notion está configurado
 │   ├── skill-browser.md         ← copiado para ~/.hermes/skills/
 │   ├── hermes-backup.service    ← unidade systemd do backup no GitHub (opcional)
@@ -219,8 +221,8 @@ Where is Hermes being installed?
 
 Em seguida, pergunta tudo o que precisa e escreve o `.env` para você: o token do bot do
 Telegram e os IDs de usuários permitidos, o token do Notion (opcional), depois o provedor
-de LLM (ele pede a chave da **Anthropic** e a do **OpenRouter**; deixe uma em branco se não for usá-la) e, para o OpenRouter, o id do modelo (veja
-[Escolhendo o modelo de LLM](#escolhendo-o-modelo-de-llm)) e, por fim, o repositório privado
+de LLM (ele pede a chave da **Anthropic** e a do **OpenRouter**; deixe uma em branco se não for usá-la), para o OpenRouter o id do modelo (veja
+[Escolhendo o modelo de LLM](#escolhendo-o-modelo-de-llm)), o token da **NVIDIA** (opcional, para o [fallback](#fallback-para-a-nvidia)) e, por fim, o repositório privado
 de [backup no GitHub](#backup-no-github) (opcional).
 O canal do Telegram, o Notion, o provedor de LLM e o backup no GitHub são todos **opcionais**: pule e
 configure depois de dentro do contêiner (veja abaixo).
@@ -279,6 +281,29 @@ Para trocá-lo em um Pi já instalado, edite `OPENROUTER_MODEL` no `.env` e ent�
 ```bash
 ./scripts/02_hermes_init.sh        # regenera ~/.hermes/config.yaml (o antigo é mantido como .bak)
 docker compose restart hermes
+```
+
+#### Fallback para a NVIDIA
+
+Com o `NVIDIA_API_KEY` definido, se o modelo principal falhar (créditos ou tokens esgotados,
+limite de requisições, erro de autenticação ou do servidor), o Hermes responde usando
+`nvidia/nemotron-3.5-lightning-30b-a3b` na API da NVIDIA. A cada nova mensagem ele tenta o
+modelo principal primeiro (se o provedor informar um horário de liberação do limite, ele
+espera até lá). Sem o token, nenhum fallback é configurado.
+
+Crie o token (`nvapi-…`) em
+[build.nvidia.com](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b) e informe-o
+quando o instalador perguntar, ou passe pela linha de comando (fica no histórico do shell):
+
+```bash
+./install.sh --nvidia-token nvapi-SEU_TOKEN
+```
+
+Em um Pi já instalado, adicione `NVIDIA_API_KEY=nvapi-…` ao `.env` e então:
+
+```bash
+./scripts/02_hermes_init.sh        # regenera ~/.hermes/config.yaml
+docker compose up -d               # recria o contêiner com a nova variável
 ```
 
 ### 5  Testar

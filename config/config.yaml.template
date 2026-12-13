@@ -10,6 +10,8 @@ providers:
     enabled: true
   openrouter:
     enabled: true
+  nvidia:
+    enabled: true
 
 # Active model — OpenRouter free tier by default, override via OPENROUTER_MODEL in .env
 model:

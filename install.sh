@@ -12,6 +12,8 @@
 #   ./install.sh --local         # force local mode
 #   ./install.sh --remote        # force remote mode
 #   ./install.sh --local --noninteractive   # use existing .env, no prompts
+#   ./install.sh --nvidia-token nvapi-...   # save the NVIDIA key (fallback model) to .env
+#                                             (stays in shell history; the prompt does not)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,8 +25,16 @@ source "$REPO_DIR/scripts/lib/common.sh"
 # ── Parse args ────────────────────────────────────────────────
 MODE=""
 NONINTERACTIVE=0
-for arg in "$@"; do
+NVIDIA_TOKEN=""
+while [[ $# -gt 0 ]]; do
+  arg="$1"; shift
   case "$arg" in
+    --nvidia-token)
+      [[ $# -gt 0 && -n "$1" && "$1" != --* ]] || error "--nvidia-token needs a value."
+      NVIDIA_TOKEN="$1"; shift ;;
+    --nvidia-token=*)
+      NVIDIA_TOKEN="${arg#*=}"
+      [[ -n "$NVIDIA_TOKEN" ]] || error "--nvidia-token needs a value." ;;
     --local)          MODE="local" ;;
     --remote)         MODE="remote" ;;
     --noninteractive) NONINTERACTIVE=1 ;;
@@ -50,6 +60,15 @@ if [[ -z "$MODE" ]]; then
     2) MODE="remote" ;;
     *) error "Invalid choice: $_mode_choice" ;;
   esac
+fi
+
+# Saved before configuring, so the prompt offers it as the current value and
+# --noninteractive / remote mode pick it up from .env.
+if [[ -n "$NVIDIA_TOKEN" ]]; then
+  [[ "$NONINTERACTIVE" == 0 || -f "$REPO_DIR/.env" ]] \
+    || error ".env not found and running non-interactively."
+  (umask 077; env_set "$REPO_DIR/.env" NVIDIA_API_KEY "$NVIDIA_TOKEN")
+  chmod 600 "$REPO_DIR/.env"
 fi
 
 # True when Docker is installed and $USER is in the docker group, but this session cannot
@@ -206,6 +225,12 @@ print_summary() {
     warn "    ${prefix}docker exec -it hermes hermes config   # set provider key"
     warn "    (or re-run ./install.sh to add the key to .env)"
     warn "    docker compose restart hermes"
+  fi
+  info ""
+  if [[ -n "$(env_get "$REPO_DIR/.env" NVIDIA_API_KEY)" ]]; then
+    info "  Fallback: nvidia/nemotron-3.5-lightning-30b-a3b (NVIDIA) if the main model fails."
+  else
+    info "  No fallback model (optional). Add NVIDIA_API_KEY to .env and re-run ./install.sh."
   fi
   if [[ -z "$tg_token" ]]; then
     info ""

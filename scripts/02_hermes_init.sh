@@ -30,9 +30,11 @@ _config_inputs() {
   echo "${TELEGRAM_BOT_TOKEN:-}"
   echo "${TELEGRAM_ALLOWED_USERS:-}"
   echo "${NOTION_TOKEN:-}"
+  echo "${NVIDIA_API_KEY:+nvidia-fallback}"
   echo "${BROWSER_SERVER_PORT:-5555}"
   echo "${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}"
-  cat "$REPO_DIR/config/config.yaml.template" "$REPO_DIR/config/notion-mcp.yaml.template"
+  cat "$REPO_DIR/config/config.yaml.template" "$REPO_DIR/config/notion-mcp.yaml.template" \
+    "$REPO_DIR/config/fallback-nvidia.yaml.template"
 }
 
 current_hash="$(_config_inputs | sha256sum | awk '{print $1}')"
@@ -64,6 +66,14 @@ if [[ ! -f "$CONFIG_FILE" || -z "$stored_hash" || "$current_hash" != "$stored_ha
     -e "s|{{BROWSER_SERVER_PORT}}|${BROWSER_SERVER_PORT:-5555}|g" \
     -e "s|{{OPENROUTER_MODEL}}|${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}|g" \
     "$REPO_DIR/config/config.yaml.template" >> "$CONFIG_FILE"
+
+  # NVIDIA fallback block, only when a key is present.
+  if [[ -n "${NVIDIA_API_KEY:-}" ]]; then
+    cat "$REPO_DIR/config/fallback-nvidia.yaml.template" >> "$CONFIG_FILE"
+    info "NVIDIA fallback (Nemotron) enabled in config.yaml."
+  else
+    info "No NVIDIA_API_KEY set — no fallback model configured."
+  fi
 
   # Notion MCP server block, only when a token is present.
   if [[ -n "${NOTION_TOKEN:-}" ]]; then

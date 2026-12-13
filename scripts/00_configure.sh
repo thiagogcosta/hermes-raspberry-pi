@@ -25,6 +25,7 @@ TELEGRAM_BOT_TOKEN="$(env_get "$ENV_FILE" TELEGRAM_BOT_TOKEN)"
 TELEGRAM_ALLOWED_USERS="$(env_get "$ENV_FILE" TELEGRAM_ALLOWED_USERS)"
 ANTHROPIC_API_KEY="$(env_get "$ENV_FILE" ANTHROPIC_API_KEY)"
 OPENROUTER_API_KEY="$(env_get "$ENV_FILE" OPENROUTER_API_KEY)"
+NVIDIA_API_KEY="$(env_get "$ENV_FILE" NVIDIA_API_KEY)"
 NOTION_TOKEN="$(env_get "$ENV_FILE" NOTION_TOKEN)"
 GITHUB_USER="$(env_get "$ENV_FILE" GITHUB_USER)"
 # One-off token: scripts/backup_setup.sh reads it, registers the deploy key and blanks it in .env.
@@ -64,6 +65,8 @@ write_env() {
     echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}"
     echo "OPENROUTER_API_KEY=${OPENROUTER_API_KEY}"
     echo "OPENROUTER_MODEL=${OPENROUTER_MODEL}"
+    echo "# Fallback when the primary provider fails (nvidia/nemotron-3.5-lightning-30b-a3b)"
+    echo "NVIDIA_API_KEY=${NVIDIA_API_KEY}"
     echo
     echo "# Backup of memories/skills/agents to a PRIVATE GitHub repo (leave BACKUP_REPO empty to disable)"
     echo "GITHUB_USER=${GITHUB_USER}"
@@ -131,12 +134,15 @@ echo
 # ── LLM provider — skippable ──────────────────────────────────
 note "Step 3/4 · LLM provider"
 if prompt_yesno "Configure an LLM provider now? (skip to set it up later)" "y"; then
-  note "Both keys are asked; press Enter to leave one empty (you need at least one to chat)."
+  note "All keys are asked; press Enter to leave one empty (you need Anthropic or OpenRouter to chat)."
   prompt_secret "Anthropic API key (console.anthropic.com)" ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
   prompt_secret "OpenRouter API key (openrouter.ai/keys)" OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
   if [[ -n "$OPENROUTER_API_KEY" ]]; then
     prompt_value "OpenRouter model id" OPENROUTER_MODEL "${OPENROUTER_MODEL:-liquid/lfm-3-1.7b:free}"
   fi
+  note "Optional fallback: if the main provider runs out of tokens/credits, Hermes switches to"
+  note "nvidia/nemotron-3.5-lightning-30b-a3b on NVIDIA."
+  prompt_secret "NVIDIA API key (build.nvidia.com, starts with nvapi-)" NVIDIA_API_KEY "$NVIDIA_API_KEY"
   if [[ -z "$ANTHROPIC_API_KEY" && -z "$OPENROUTER_API_KEY" ]]; then
     warn "No API key entered. Configure a provider later from inside the container."
   fi

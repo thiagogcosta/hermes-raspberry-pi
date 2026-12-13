@@ -26,6 +26,7 @@ services:
       # LLM providers (only the ones set in .env are forwarded)
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
     deploy:
       resources:
         limits:

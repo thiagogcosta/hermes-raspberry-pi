@@ -1,0 +1,8 @@
+
+# Fallback LLM: used when the primary provider fails (out of credits / 402, rate limit / 429,
+# auth or server errors). Turn-scoped: each new message tries the primary model first.
+# Appended to config.yaml by scripts/02_hermes_init.sh only when NVIDIA_API_KEY is set;
+# the key itself is read from the container environment, never written here.
+fallback_providers:
+  - provider: nvidia
+    model: nvidia/nemotron-3.5-lightning-30b-a3b
