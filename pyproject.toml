@@ -61,7 +61,7 @@ quote-style = "single"
 testpaths = ["tests"]
 
 [tool.coverage.run]
-source = ["cron/jobs/cine-sao-carlos"]
+source = ["browser"]
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]

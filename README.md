@@ -359,30 +359,6 @@ $EDITOR cron/jobs/meu-agente/job.env cron/jobs/meu-agente/prompt.md    # defina 
 docker exec -it hermes hermes cron run "<NAME do job.env>"             # dispare uma vez para testar
 ```
 
-### Agente incluído: filmes do Cine São Carlos
-
-[`cron/jobs/cine-sao-carlos`](cron/jobs/cine-sao-carlos) roda **todos os dias às 12:00** (fuso
-`America/Sao_Paulo`) e mantém uma página do Notion com o histórico dos filmes em cartaz:
-
-1. o `collect.py` pede ao servidor de navegador o **DOM renderizado** de
-   <https://csingresso.com.br/home/cidade/3548906> (`POST /dom`; o site é um app Angular, então o
-   HTML bruto vem vazio);
-2. localiza o título **"Filmes em cartaz"** e lê os nomes dos filmes (`.movie-name`) no bloco
-   logo abaixo dele;
-3. o agente grava na página **"Filmes do Cine São Carlos"** do Notion (criando-a em "SNES Hermes" se faltar) uma seção com a data
-   (`dd/mm/aaaa — dia da semana`) e a lista dos filmes, sem apagar os dias anteriores (se rodar
-   duas vezes no mesmo dia, atualiza a seção do dia em vez de duplicar);
-4. envia uma confirmação curta no Telegram. Se o site mudar de layout ou ficar fora do ar, nada
-   é gravado e você recebe um aviso.
-
-Requisitos: o [Notion configurado](#integração-com-o-notion) e uma página chamada exatamente
-**SNES Hermes**, compartilhada com a integração (página → **⋯ → Conexões**). Se a página
-**Filmes do Cine São Carlos** ainda não existir, o agente a cria **dentro da "SNES Hermes"**
-(uma integração do Notion só consegue criar páginas dentro de uma página-pai compartilhada).
-Na criação, a integração precisa da capacidade "Insert content" (notion.so/profile/integrations). Para testar agora: `docker exec -it hermes hermes cron run "Cine São Carlos - filmes em cartaz"`.
-Se o servidor de navegador já estava rodando, reinicie-o para ganhar o endpoint novo:
-`sudo systemctl restart hermes-browser`.
-
 As agendas usam o fuso horário do Pi, a menos que o job defina `TIMEZONE`. Um job também
 pode executar um script simples sem LLM (`MODE="script"`), o que é mais barato e confiável
 para alertas simples. Os jobs só disparam enquanto o contêiner do Hermes está rodando, o
@@ -609,7 +585,8 @@ make help         # lista todos os alvos
 - **pre-commit** (`.pre-commit-config.yaml`): `check-toml`, `check-yaml`, `end-of-file-fixer`,
   `trailing-whitespace`, `ruff --fix` e `ruff-format`. Se um hook alterar arquivos, o commit é
   interrompido: revise com `git diff`, adicione de novo e faça o commit outra vez.
-- **Testes** (`tests/`): cobrem o coletor do agente do Cine São Carlos (`collect.py`).
+- **Testes** (`tests/`): cobrem o servidor de navegador (`browser/browser_server.py`) com um
+  Chromium falso, sem rede.
 - **Versão:** fica em `.bumpversion.cfg`, `pyproject.toml` e neste README; use sempre
   `make bump_patch|minor|major` (veja [Versionamento](#versionamento)).
 
