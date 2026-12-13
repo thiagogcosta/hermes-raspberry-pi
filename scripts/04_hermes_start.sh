@@ -25,25 +25,32 @@ docker compose up -d
 # ── Check health via `hermes doctor` ─────────────────────────────
 # Port 8642 only serves /health when the OpenAI-compatible API server is
 # explicitly enabled (API_SERVER_ENABLED=1); this Telegram-only deployment
-# never sets that, so nothing ever listens there and curl-polling it just
-# burns the full timeout. `hermes doctor` (bundled in the image) checks
-# config, dependencies, and provider connectivity instead, and is what's
-# actually available to check.
-info "Checking Hermes health with 'hermes doctor'..."
-doctor_output=""
-doctor_ok=0
-for i in {1..15}; do
-    if doctor_output="$(docker compose exec -T hermes hermes doctor 2>&1)"; then
-        info "✓ Hermes is healthy and running"
-        doctor_ok=1
-        break
-    fi
+# never sets that, so `hermes doctor` (bundled in the image) is what checks
+# config, dependencies and provider connectivity. It is slow on small boards,
+# so it runs ONCE, with its output shown live and a time limit. A failure here
+# only warns: the install carries on.
+DOCTOR_TIMEOUT=300
+
+# Wait (up to 30 s) for the container to accept `exec` before the single run.
+for _ in {1..15}; do
+    docker compose exec -T hermes true >/dev/null 2>&1 && break
     sleep 2
 done
 
-if [[ "$doctor_ok" -eq 0 ]]; then
-    warn "'hermes doctor' reported issues:"
-    while IFS= read -r line; do warn "  $line"; done <<< "$doctor_output"
+info "Checking Hermes health with 'hermes doctor' (up to ${DOCTOR_TIMEOUT}s)..."
+# `timeout` runs inside the container so the doctor process itself is stopped.
+doctor_status=0
+docker compose exec -T -e PYTHONUNBUFFERED=1 hermes \
+    timeout -k 10 "$DOCTOR_TIMEOUT" hermes doctor 2>&1 || doctor_status=$?
+
+if [[ "$doctor_status" -eq 0 ]]; then
+    info "✓ Hermes is healthy and running"
+else
+    if [[ "$doctor_status" -eq 124 ]]; then
+        warn "'hermes doctor' did not finish within ${DOCTOR_TIMEOUT}s — continuing the install."
+    else
+        warn "'hermes doctor' failed (exit $doctor_status) — see its output above."
+    fi
     warn "Check logs with: docker compose logs hermes"
     warn "Re-check anytime with: docker exec -it hermes hermes doctor"
 fi
