@@ -7,6 +7,9 @@ Requires=docker.service
 [Service]
 Type=simple
 WorkingDirectory={{REPO_DIR}}
+# This unit runs as root without HOME, and docker-compose.yml mounts ~/.hermes. Without it,
+# compose mounts a literal './~/.hermes' and Hermes starts with the image's default config.
+Environment=HOME={{HOME}}
 # Use stop script for a graceful container shutdown
 ExecStop={{REPO_DIR}}/scripts/hermes-stop.sh
 # Start via docker compose in detached mode

@@ -62,7 +62,7 @@ info "Installing and enabling Hermes systemd service..."
 sudo chown -R "$USER:$USER" "$HOME/.hermes"
 HERMES_SERVICE="$REPO_DIR/config/hermes.service"
 if [[ -f "$HERMES_SERVICE" ]]; then
-    sudo sed "s|{{REPO_DIR}}|$REPO_DIR|g" "$HERMES_SERVICE" | sudo tee /etc/systemd/system/hermes.service > /dev/null
+    sudo sed -e "s|{{REPO_DIR}}|$REPO_DIR|g" -e "s|{{HOME}}|$HOME|g" "$HERMES_SERVICE" | sudo tee /etc/systemd/system/hermes.service > /dev/null
     sudo systemctl daemon-reload
     # Enable so Hermes starts on boot and stops gracefully on shutdown.
     sudo systemctl enable hermes.service
