@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "hermes-raspberry-pi"
-version = "1.0.11"
+version = "1.0.12"
 description = "Self-hosted Hermes Agent on a Raspberry Pi 3B+ (Telegram, local memory, local Chromium browser)"
 authors = ["Thiago Costa"]
 maintainers = ["Thiago Costa"]
